@@ -18,5 +18,19 @@ Even with visually differentiable colors, too many states would clutter the grap
 
 1c. Identify Peak Case Dates
 
+Example of inputting state and getting back their peak new COVID-19 peak case dates:
+
+
+
 ![Peak cases in a given state](peak_dates.png)
-Shows example of inputting state and getting back their peak new COVID-19 peak case dates.
+
+
+1d. Compare Peak Dates Between States
+
+Example of inputting two states and getting a comparison telling us which state peaked in cases first and by how many days:
+
+![Peak cases comparison](cf_peaks.png)
+
+And an improved version:
+
+![Peak cases comparison](cf_peaks_v2.png)
