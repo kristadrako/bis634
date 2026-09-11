@@ -51,3 +51,4 @@ With regard to overall comparison of the two states, Florida's weekday/weekend r
 
 This graph is not super intuitive to read, and I probably would not make something like it again. However, it shows that the distribution of Florida's daily new case counts is pretty skewed towards zero. Many days fall into the lowest bucket, which represents 0 to ~700 new cases, and then the rest of the days are spread pretty thinly across the remaining bins. This supports the idea that Florida has a reporting cycle that affects daily case count. Florida appears to regularly report much lower case counts on certaind days rather than reporting them as they occur. Something to note is that I also zoomed in on this graph to see the shape a little better, which removes some days with extremely high case counts.
 
+hi
