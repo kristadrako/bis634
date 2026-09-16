@@ -2,6 +2,8 @@
 
 Exercise 1 – Analyzing COVID-19 Case Data
 
+Data source: The New York Times, [COVID-19 Data repository](https://github.com/nytimes/covid-19-data) via us-states.csv.
+
 ---
 
 <img src="covid_plot.png" alt="Age distribution" width="800">
@@ -89,6 +91,9 @@ Total number of individual records contained in the dataset: 152,361
 
 2b. Analyze Age Distribution
 
+<img src="meanages.png" alt="age stats" width="400">
+
+
 Defend your choice of bin count and explain how different bin sizes affected your interpretation of the data:
 
 <img src="agedist9.png" alt="Age distribution" width="600">
@@ -105,6 +110,10 @@ Ages are pretty evenly distributed until around age 70, where there is a sharp d
 ---
 
 2c. Analyze Weight Distribution
+
+<img src="meanweights.png" alt="weight stats" width="400">
+
+
 
 Document your chosen bin count, defend why it reveals the underlying distribution best. Note any observed patterns or extreme values:
 
