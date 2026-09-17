@@ -129,6 +129,6 @@ I chose 60 bins since it clearly highlights the sharp spike around 68 separately
 <img src="weightvsage.png" alt="weight vs age " width="600">
 
 
-Generally shows weight increasing with age during childhood, then plateauing into a broader range in adulthood. There is a horizontal band at weight 68, which illustrates the many records with that exact value.
+Generally shows weight increasing with age during childhood, then plateauing into a broader range in adulthood. 
 
 One point stood out to me at around age 40, weight 20, which is far below other adult records. I filtered for people with ages > 20 and weights < 35, which returned one person: Anthony Freeman, who is 41.3 and had a weight of 21.7.  This weight is normal for a child but unusual for an adult. This outlier could reflect a recording error or an unsusual case such as a growth defect or missing limb. However, this plot cannot tell us anything about the cause, so this case would need to be checked before removing, correcting, or leaving it in the dataset. 
