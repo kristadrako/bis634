@@ -124,4 +124,4 @@ Data Structure Design: In your readme.md, explain the structural choices or pre-
 
 I use the age-sorted dataset and create a prefix sum that stores the running count of male patients. The prefix array begins with 0, so prefix[i] gives the number of male patients before index i. Building this array takes O(n) time and O(n) extra space, but then it only needs to be done once.
 
-For each query, two binary searches find the start and end indices of the age range. end - start gives the total patient count, while prefix[end] - prefix[start] gives the male patient count. Both take O(1) time, so each query takes O(log n) overall. This avoids checking every patient’s gender again for each range.
+For each query, two binary searches find the start and end indices of the age range. end - start gives the total patient count, and prefix[end] - prefix[start] counts the male patients. Both take O(1) time, so each query takes O(log n) overall. This avoids checking every patient’s gender again for each range. 
