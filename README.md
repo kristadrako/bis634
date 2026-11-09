@@ -1,10 +1,10 @@
-# BIS 634 – Studio Portfolio
+# Computational Methods for Informatics Studio Portfolio 
 
 **Krista Drako | kd875**
 
-Code, results, and written responses for BIS 634.
+Code, results, and written responses for BIS 634: Computational Methods for Informatics.
 
-| Studio | Topics and exercises | README | Code |
+| Studio exercise | Topics and tasks | README | Code |
 | :--- | :--- | :--- | :--- |
 | **1. Standards** | COVID-19 case visualization, peak date comparisons, reporting anomalies, and population age and weight distributions. | [Results](1_standards/readme-standards.md) | [COVID-19 Case Trends and Peak Dates](1_standards/exercise1.ipynb) · [Population Age and Weight Analysis](1_standards/exercise2.ipynb) |
 | **2. Data Structures and Analysis of Algorithms** | XML patient records, demographic distributions, binary search, age range queries, prefix sums, and sorting algorithm benchmarks. | [Results](2_datastructures/README-datastructures.md) | [Patient Demographics and Efficient Searches](2_datastructures/exercise1_datasearch.ipynb) · [Sorting Algorithm Runtime Benchmarks](2_datastructures/exercise2_alganalysis.ipynb) |
