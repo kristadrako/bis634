@@ -1,4 +1,4 @@
-# Computational Methods for Informatics Studio Portfolio 
+# Computational Methods Studio Portfolio 
 
 **Krista Drako | kd875**
 
