@@ -1,0 +1,60 @@
+{
+  "source_title": "BTS Reporting Carrier On-Time Performance (1987-present)",
+  "source_url": "https://transtats.bts.gov/PREZIP/",
+  "sources": {
+    "6": {
+      "file": "On_Time_Reporting_Carrier_On_Time_Performance_1987_present_2025_6.zip",
+      "sha256": "087b75e4e059516ca1181e58955d062f341933adb2706e5b2404ed10c9ecbdc6"
+    },
+    "7": {
+      "file": "On_Time_Reporting_Carrier_On_Time_Performance_1987_present_2025_7.zip",
+      "sha256": "74309a3a734d5104b4c212390c06eb3acacff15124b9cea49ba7d69a609a0d19"
+    },
+    "8": {
+      "file": "On_Time_Reporting_Carrier_On_Time_Performance_1987_present_2025_8.zip",
+      "sha256": "405668b8a807266236a635efbc1e9364abfb756db1a5c895e45abc9c7b7684f1"
+    }
+  },
+  "retrieval_date": null,
+  "scope": {
+    "origin": "ORD",
+    "destination": "SFO",
+    "year": 2025,
+    "months": [
+      6,
+      7,
+      8
+    ]
+  },
+  "cleaning_rule_version": 1,
+  "raw_by_month": {
+    "6": {
+      "input": 611575,
+      "route": 510
+    },
+    "7": {
+      "input": 631428,
+      "route": 534
+    },
+    "8": {
+      "input": 602378,
+      "route": 523
+    }
+  },
+  "included": 1567,
+  "exclusions": {
+    "other_route": 1843814
+  },
+  "diagnostics": {},
+  "status_counts": {
+    "completed": 1529,
+    "canceled": 36,
+    "diverted": 2
+  },
+  "arrival_delay_range": [
+    -45.0,
+    671.0
+  ],
+  "processed_sha256": "25d699a5ded2848b9c9689f05a3f40a9a23da813a6d7df27e8a2949d46365d7f",
+  "dataset_version": "bts-ord-sfo-2025-06-08-v1-25d699a5ded2"
+}

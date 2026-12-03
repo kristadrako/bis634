@@ -2,4 +2,8 @@
 /data/processed/*
 !/data/processed/flights.csv
 !/data/processed/manifest.json
+!/data/processed/*/
+/data/processed/*/*
+!/data/processed/*/flights.csv
+!/data/processed/*/manifest.json
 /__pycache__/

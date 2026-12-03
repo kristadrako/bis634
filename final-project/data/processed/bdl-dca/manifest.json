@@ -1,0 +1,60 @@
+{
+  "source_title": "BTS Reporting Carrier On-Time Performance (1987-present)",
+  "source_url": "https://transtats.bts.gov/PREZIP/",
+  "sources": {
+    "6": {
+      "file": "On_Time_Reporting_Carrier_On_Time_Performance_1987_present_2025_6.zip",
+      "sha256": "087b75e4e059516ca1181e58955d062f341933adb2706e5b2404ed10c9ecbdc6"
+    },
+    "7": {
+      "file": "On_Time_Reporting_Carrier_On_Time_Performance_1987_present_2025_7.zip",
+      "sha256": "74309a3a734d5104b4c212390c06eb3acacff15124b9cea49ba7d69a609a0d19"
+    },
+    "8": {
+      "file": "On_Time_Reporting_Carrier_On_Time_Performance_1987_present_2025_8.zip",
+      "sha256": "405668b8a807266236a635efbc1e9364abfb756db1a5c895e45abc9c7b7684f1"
+    }
+  },
+  "retrieval_date": null,
+  "scope": {
+    "origin": "BDL",
+    "destination": "DCA",
+    "year": 2025,
+    "months": [
+      6,
+      7,
+      8
+    ]
+  },
+  "cleaning_rule_version": 1,
+  "raw_by_month": {
+    "6": {
+      "input": 611575,
+      "route": 167
+    },
+    "7": {
+      "input": 631428,
+      "route": 172
+    },
+    "8": {
+      "input": 602378,
+      "route": 170
+    }
+  },
+  "included": 509,
+  "exclusions": {
+    "other_route": 1844872
+  },
+  "diagnostics": {},
+  "status_counts": {
+    "completed": 454,
+    "canceled": 51,
+    "diverted": 4
+  },
+  "arrival_delay_range": [
+    -38.0,
+    1403.0
+  ],
+  "processed_sha256": "f8fb9bd8cdd551ca05ad6099267ac81c8bfe5837cf289defd072f600db29c615",
+  "dataset_version": "bts-bdl-dca-2025-06-08-v1-f8fb9bd8cdd5"
+}

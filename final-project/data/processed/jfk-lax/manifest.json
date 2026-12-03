@@ -1,0 +1,59 @@
+{
+  "source_title": "BTS Reporting Carrier On-Time Performance (1987-present)",
+  "source_url": "https://transtats.bts.gov/PREZIP/",
+  "sources": {
+    "6": {
+      "file": "On_Time_Reporting_Carrier_On_Time_Performance_1987_present_2025_6.zip",
+      "sha256": "087b75e4e059516ca1181e58955d062f341933adb2706e5b2404ed10c9ecbdc6"
+    },
+    "7": {
+      "file": "On_Time_Reporting_Carrier_On_Time_Performance_1987_present_2025_7.zip",
+      "sha256": "74309a3a734d5104b4c212390c06eb3acacff15124b9cea49ba7d69a609a0d19"
+    },
+    "8": {
+      "file": "On_Time_Reporting_Carrier_On_Time_Performance_1987_present_2025_8.zip",
+      "sha256": "405668b8a807266236a635efbc1e9364abfb756db1a5c895e45abc9c7b7684f1"
+    }
+  },
+  "retrieval_date": null,
+  "scope": {
+    "origin": "JFK",
+    "destination": "LAX",
+    "year": 2025,
+    "months": [
+      6,
+      7,
+      8
+    ]
+  },
+  "cleaning_rule_version": 1,
+  "raw_by_month": {
+    "6": {
+      "input": 611575,
+      "route": 875
+    },
+    "7": {
+      "input": 631428,
+      "route": 922
+    },
+    "8": {
+      "input": 602378,
+      "route": 912
+    }
+  },
+  "included": 2709,
+  "exclusions": {
+    "other_route": 1842672
+  },
+  "diagnostics": {},
+  "status_counts": {
+    "completed": 2683,
+    "canceled": 26
+  },
+  "arrival_delay_range": [
+    -68.0,
+    1103.0
+  ],
+  "processed_sha256": "bbc461c1d5a43388dc7aecdf9a34490a3a8596f6c0a4dea1224677b630324bc9",
+  "dataset_version": "bts-jfk-lax-2025-06-08-v1-bbc461c1d5a4"
+}

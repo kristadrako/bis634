@@ -1,4 +1,4 @@
-"""Clean the local BTS snapshot and analyze SFO to ORD flight reliability."""
+"""Clean the local BTS snapshots and analyze nonstop domestic routes."""
 
 import argparse
 from collections import Counter, defaultdict
@@ -16,6 +16,19 @@ from zipfile import BadZipFile, ZipFile
 ROOT = Path(__file__).resolve().parent
 SOURCE = "https://transtats.bts.gov/PREZIP/"
 MONTHS = (6, 7, 8)
+DEFAULT_ROUTE = "SFO-ORD"
+PROCESSED = ROOT / "data" / "processed"
+AIRPORTS = {
+    "SFO": "San Francisco", "ORD": "Chicago", "BOS": "Boston", "AUS": "Austin",
+    "LAX": "Los Angeles", "JFK": "New York JFK", "LGA": "New York LaGuardia",
+    "EWR": "Newark",
+    "DCA": "Washington Reagan", "IAD": "Washington Dulles", "BDL": "Hartford Bradley",
+}
+ROUTE_SNAPSHOTS = {
+    f"{origin}-{destination}": PROCESSED / f"{origin.lower()}-{destination.lower()}"
+    for origin in AIRPORTS for destination in AIRPORTS if origin != destination
+}
+ROUTE_SNAPSHOTS[DEFAULT_ROUTE] = PROCESSED
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 WINDOWS = ("00-06", "06-12", "12-18", "18-24")
 FIELDS = (
@@ -76,48 +89,85 @@ def normalize(row, month, diagnostics):
     return (key, flags, parsed_delay, delay if delay and parsed_delay is None else ""), None
 
 
-def clean():
-    groups = defaultdict(set)
-    exclusions = Counter()
-    diagnostics = Counter()
-    raw_month_counts = {}
+def clean(route=DEFAULT_ROUTE):
+    snapshots = clean_routes((route,))
+    if route not in snapshots:
+        raise ValueError(f"{route}: no usable flights found in the BTS archives")
+    return snapshots[route]
+
+
+def clean_routes(routes):
+    """Read each raw archive once, retaining groups for the requested routes."""
+    routes = tuple(routes)
+    unknown = set(routes) - ROUTE_SNAPSHOTS.keys()
+    if unknown:
+        raise ValueError(f"Unsupported routes: {', '.join(sorted(unknown))}")
+    by_pair = {tuple(route.split("-")): route for route in routes}
+    groups = {route: defaultdict(set) for route in routes}
+    exclusions = {route: Counter() for route in routes}
+    diagnostics = {route: Counter() for route in routes}
+    raw_month_counts = {route: {} for route in routes}
     sources = {}
     for month in MONTHS:
         path = ROOT / "data" / "raw" / (
             f"On_Time_Reporting_Carrier_On_Time_Performance_1987_present_2025_{month}.zip"
         )
         sources[str(month)] = {"file": path.name, "sha256": sha256_file(path)}
-        month_counts = Counter()
+        route_counts = Counter()
+        input_count = malformed = 0
         with ZipFile(path) as archive:
             members = [name for name in archive.namelist() if name.lower().endswith(".csv")]
             if len(members) != 1:
                 raise ValueError(f"{path.name}: expected one CSV, found {len(members)}")
             with archive.open(members[0]) as member:
-                reader = csv.DictReader(TextIOWrapper(member, encoding="utf-8-sig"))
-                reader.fieldnames = [field.strip() for field in reader.fieldnames or []]
-                missing = set(FIELDS) - set(reader.fieldnames)
+                reader = csv.reader(TextIOWrapper(member, encoding="utf-8-sig"))
+                header = [field.strip() for field in next(reader, [])]
+                missing = set(FIELDS) - set(header)
                 if missing:
                     raise ValueError(f"{path.name}: missing columns {sorted(missing)}")
+                indices = [header.index(field) for field in FIELDS]
+                origin_index, dest_index = header.index("Origin"), header.index("Dest")
+                required_length = max(indices) + 1
                 for row in reader:
-                    month_counts["input"] += 1
-                    if any(row[field] is None for field in FIELDS):
-                        exclusions["malformed_row"] += 1
+                    if not row:
                         continue
-                    if (row["Origin"].strip(), row["Dest"].strip()) != ("SFO", "ORD"):
-                        exclusions["other_route"] += 1
+                    input_count += 1
+                    if len(row) < required_length:
+                        malformed += 1
                         continue
-                    month_counts["route"] += 1
-                    normalized, reason = normalize(row, month, diagnostics)
+                    route = by_pair.get((row[origin_index].strip(), row[dest_index].strip()))
+                    if route is None:
+                        continue
+                    route_counts[route] += 1
+                    fields = dict(zip(FIELDS, (row[index] for index in indices)))
+                    normalized, reason = normalize(fields, month, diagnostics[route])
                     if reason:
-                        exclusions[reason] += 1
+                        exclusions[route][reason] += 1
                         continue
                     key, *values = normalized
                     values = tuple(values)
-                    if values in groups[key]:
-                        exclusions["exact_duplicate"] += 1
-                    groups[key].add(values)
-        raw_month_counts[str(month)] = dict(month_counts)
+                    if values in groups[route][key]:
+                        exclusions[route]["exact_duplicate"] += 1
+                    groups[route][key].add(values)
+        for route in routes:
+            raw_month_counts[route][str(month)] = {"input": input_count, "route": route_counts[route]}
+            exclusions[route]["other_route"] += input_count - malformed - route_counts[route]
+            if malformed:
+                exclusions[route]["malformed_row"] += malformed
 
+    snapshots = {}
+    for route in routes:
+        flights, manifest = finalize_snapshot(
+            route, groups[route], exclusions[route], diagnostics[route],
+            raw_month_counts[route], sources,
+        )
+        if flights:
+            snapshots[route] = flights, manifest
+    return snapshots
+
+
+def finalize_snapshot(route, groups, exclusions, diagnostics, raw_month_counts, sources):
+    route_origin, route_destination = route.split("-")
     flights = []
     for key, versions in groups.items():
         if len(versions) > 1:
@@ -139,8 +189,6 @@ def clean():
             minute, DAYS[service_date.weekday()], WINDOWS[minute // 360], status, delay,
         ))))
     flights.sort(key=lambda row: (row["service_date"], row["record_id"]))
-    if {int(row["service_date"][5:7]) for row in flights} != set(MONTHS):
-        raise ValueError("Expected cleaned flights from each month, June through August 2025")
     raw_n = sum(counts["input"] for counts in raw_month_counts.values())
     if len(flights) + sum(exclusions.values()) != raw_n:
         raise ValueError("Cleaning counts do not reconcile")
@@ -150,7 +198,7 @@ def clean():
         "source_url": SOURCE,
         "sources": sources,
         "retrieval_date": None,
-        "scope": {"origin": "SFO", "destination": "ORD", "year": 2025, "months": MONTHS},
+        "scope": {"origin": route_origin, "destination": route_destination, "year": 2025, "months": MONTHS},
         "cleaning_rule_version": 1,
         "raw_by_month": raw_month_counts,
         "included": len(flights),
@@ -167,7 +215,13 @@ def cell_summary(flights, threshold, include_cancellations):
     delays = [row["arrival_delay_min"] for row in flights if row["arrival_delay_min"] is not None]
     cancellations = statuses["canceled"] if include_cancellations else 0
     eligible = len(delays) + cancellations
-    events = sum(delay >= threshold for delay in delays) + cancellations
+    if threshold == "under15":
+        late = sum(0 < delay < 15 for delay in delays)
+    elif threshold == "all":
+        late = sum(delay > 0 for delay in delays)
+    else:
+        late = sum(delay >= threshold for delay in delays)
+    events = late + cancellations
     return {
         "scheduled_n": len(flights),
         "eligible_n": eligible,
@@ -300,6 +354,23 @@ def prediction(flights, carrier=None):
     }
 
 
+def write_snapshot(route, flights, manifest):
+    buffer = StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=OUTPUT_FIELDS, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(flights)
+    csv_bytes = buffer.getvalue().encode("utf-8")
+    checksum = hashlib.sha256(csv_bytes).hexdigest()
+    manifest = {**manifest, "processed_sha256": checksum,
+                "dataset_version": f"bts-{route.lower()}-2025-06-08-v1-{checksum[:12]}"}
+    output = ROUTE_SNAPSHOTS[route]
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "flights.csv").write_bytes(csv_bytes)
+    (output / "manifest.json").write_text(json.dumps(manifest, indent=2, allow_nan=False) + "\n",
+                                           encoding="utf-8")
+    return output
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--carrier", default="UA", help="reporting carrier (default: UA)")
@@ -307,15 +378,23 @@ def main():
     parser.add_argument("--a-window", default="06-12", choices=WINDOWS)
     parser.add_argument("--b-day", default="Mon", choices=DAYS)
     parser.add_argument("--b-window", default="18-24", choices=WINDOWS)
+    route_options = parser.add_mutually_exclusive_group()
+    route_options.add_argument("--route", choices=ROUTE_SNAPSHOTS, default=DEFAULT_ROUTE)
+    route_options.add_argument("--all-routes", action="store_true", help="regenerate dashboard snapshots")
     parser.add_argument("--threshold", type=int, choices=(15, 30, 60), default=15)
     parser.add_argument("--include-cancellations", action="store_true")
     args = parser.parse_args()
     a_key = args.a_day, args.a_window
     b_key = args.b_day, args.b_window
-    if a_key == b_key:
+    if not args.all_routes and a_key == b_key:
         parser.error("Choose different A and B cells")
     try:
-        flights, manifest = clean()
+        if args.all_routes:
+            for route, (flights, manifest) in clean_routes(ROUTE_SNAPSHOTS).items():
+                write_snapshot(route, flights, manifest)
+                print(f"{route}: {len(flights):,} cleaned flights")
+            return
+        flights, manifest = clean(args.route)
         cell_rows = defaultdict(list)
         carriers = Counter(row["carrier"] for row in flights)
         if args.carrier not in carriers:
@@ -350,20 +429,9 @@ def main():
             "prediction_all": prediction(flights),
             "prediction_carrier": prediction(flights, args.carrier),
         }
-        buffer = StringIO(newline="")
-        writer = csv.DictWriter(buffer, fieldnames=OUTPUT_FIELDS, lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(flights)
-        csv_bytes = buffer.getvalue().encode("utf-8")
-        checksum = hashlib.sha256(csv_bytes).hexdigest()
-        manifest["processed_sha256"] = checksum
-        manifest["dataset_version"] = f"bts-sfo-ord-2025-06-08-v1-{checksum[:12]}"
-        output = ROOT / "data" / "processed"
-        output.mkdir(exist_ok=True)
-        (output / "flights.csv").write_bytes(csv_bytes)
-        for name, content in (("manifest.json", manifest), ("analysis.json", report)):
-            (output / name).write_text(json.dumps(content, indent=2, allow_nan=False) + "\n",
-                                       encoding="utf-8")
+        output = write_snapshot(args.route, flights, manifest)
+        (output / "analysis.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n",
+                                              encoding="utf-8")
         print(f"Saved {len(flights):,} cleaned flights and two JSON reports in {output}")
     except (OSError, ValueError, BadZipFile, csv.Error) as error:
         parser.exit(1, f"Data preparation failed: {error}\n")

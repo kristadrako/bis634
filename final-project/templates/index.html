@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>When should I fly to avoid delays?</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+</head>
+<body>
+  <main>
+    <header>
+      <img class="hero-art" src="{{ url_for('static', filename='flight-at-blue-hour.jpg') }}"
+           width="1400" height="933" alt="">
+      <div class="hero-copy">
+        <p class="route" id="route-heading">Traveling between {{ airports[default_origin] }} and {{ airports[default_destination] }}</p>
+        <h1>When should I fly to avoid delays?</h1>
+      </div>
+    </header>
+
+    <div class="dashboard-bar">
+      <div class="trip-options" role="group" aria-label="Flight options">
+        <label for="origin">Departure airport
+          <select id="origin">
+            {% for code, city in airports.items() %}
+            <option value="{{ code }}" data-city="{{ city }}" data-destinations="{{ destinations_by_origin[code] | join(' ') }}"{% if code == default_origin %} selected{% elif not destinations_by_origin[code] %} disabled{% endif %}>{{ city }} ({{ code }})</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label for="destination">Arrival airport
+          <select id="destination">
+            {% for code, city in airports.items() %}
+            <option value="{{ code }}" data-city="{{ city }}"{% if code == default_destination %} selected{% elif code not in destinations_by_origin[default_origin] %} disabled{% endif %}>{{ city }} ({{ code }})</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label for="carrier">Airline
+          <select id="carrier"><option>Loading…</option></select>
+        </label>
+      </div>
+
+      <nav class="views" aria-label="Dashboard views">
+        <button type="button" data-view="compare" aria-pressed="true">Compare departures</button>
+        <button type="button" data-view="prediction" aria-pressed="false">Prediction check</button>
+        <button type="button" data-view="sensitivity" aria-pressed="false">Departure reliability</button>
+      </nav>
+    </div>
+
+    <div id="comparison-controls">
+    <div class="controls">
+      <label for="threshold">Delay time of
+        <select id="threshold">
+          <option value="15" selected>15 minutes</option>
+          <option value="30">30 minutes</option>
+          <option value="60">60 minutes</option>
+        </select>
+        <span>or greater</span>
+      </label>
+      <label for="outcome">Outcome
+        <select id="outcome">
+          <option value="delay">Delay only</option>
+          <option value="disruption">Delay or cancellation</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="selections">
+      {% for side in ['a', 'b'] %}
+      <fieldset>
+        <legend>Departure {{ side | upper }}</legend>
+        <label for="{{ side }}-day">Day
+          <select id="{{ side }}-day" name="{{ side }}_day">
+            <option value="">Select day</option>
+            {% for code, name in day_names.items() %}
+            <option value="{{ code }}">{{ name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label for="{{ side }}-window">Local time
+          <select id="{{ side }}-window" name="{{ side }}_window">
+            <option value="">Select time</option>
+            {% for code, label in window_labels.items() %}
+            <option value="{{ code }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </fieldset>
+      {% endfor %}
+    </div>
+
+    </div>
+
+    <p id="status" role="status">Loading comparison…</p>
+    <noscript>This comparison requires JavaScript to retrieve the results.</noscript>
+
+    <section id="view-compare" aria-label="Compare departures">
+    <section class="panel">
+      <div class="panel-heading">
+        <h2>Delay rates by departure window</h2>
+        <label for="heatmap-target">Set
+          <select id="heatmap-target">
+            <option value="a">Departure A</option><option value="b">Departure B</option>
+          </select>
+        </label>
+      </div>
+      <p class="context">Pick a time slot for Departure A, then pick one for B.</p>
+      <div class="table-scroll" id="heatmap-table"></div>
+      <p class="context heat-key">Rate scale <span class="gradient"></span> 0% to 100%</p>
+    </section>
+
+    <section class="cards" aria-label="Selected departure windows" hidden>
+      <article id="result-a">
+        <h2></h2>
+        <p class="context window"></p>
+        <strong class="rate"></strong>
+        <progress max="1" value="0" aria-label="Departure A delay rate"></progress>
+        <p class="counts"></p>
+        <p class="context scheduled"></p>
+      </article>
+      <article id="result-b">
+        <h2></h2>
+        <p class="context window"></p>
+        <strong class="rate"></strong>
+        <progress max="1" value="0" aria-label="Departure B delay rate"></progress>
+        <p class="counts"></p>
+        <p class="context scheduled"></p>
+      </article>
+    </section>
+
+    <section class="difference" aria-labelledby="difference-title" aria-live="polite" hidden>
+      <h2 id="difference-title">Departure B minus departure A</h2>
+      <p id="gap"></p>
+      <p class="context" id="comparison-context" hidden></p>
+      <p class="context" id="interval"></p>
+    </section>
+
+    </section>
+
+    <section id="view-prediction" class="panel" aria-labelledby="prediction-title" hidden>
+      <div class="panel-heading">
+        <h2 id="prediction-title">Does the time of day help you predict a delay?</h2>
+        <label for="prediction-group">Flights to check
+          <select id="prediction-group"><option value="all">All airlines</option><option value="selected">Selected airline</option></select>
+        </label>
+      </div>
+      <div id="prediction-results"></div>
+    </section>
+
+    <section id="view-sensitivity" class="panel" aria-labelledby="sensitivity-title" hidden>
+      <h2 id="sensitivity-title">Which departure looks more reliable?</h2>
+      <p class="context">If you’re choosing between two flights, use this chart to see whether your choice changes when you focus on longer delays or count cancellations too. For example, if an hour-long delay would make you miss a connection, look at the 60-minute comparison.</p>
+      <p class="context">Blue dots show delays only. Pink dots include cancellations. Look at which side of the middle line the dot falls on to see which departure had fewer problems. If the line through a dot reaches the middle, either departure could have the lower rate. The bold label shows which one came out ahead for your current settings.</p>
+      <p class="context">Use <a href="#view-compare" id="reliability-compare-link">Compare departures</a> to pick different flights or see how many were delayed or canceled.</p>
+      <div id="sensitivity-results" class="table-scroll"></div>
+    </section>
+
+    <details class="panel" id="pipeline">
+      <summary>How the data got here</summary>
+      <div id="provenance"></div>
+      <div class="panel-heading">
+        <h2>Flights in the selected window</h2>
+        <label for="data-side">Show
+          <select id="data-side"><option value="a">Departure A</option><option value="b">Departure B</option></select>
+        </label>
+      </div>
+      <p class="context" id="data-context"></p>
+      <div id="data-results" class="table-scroll"></div>
+      <div class="pager">
+        <button type="button" id="previous">Previous</button>
+        <button type="button" id="next">Next</button>
+      </div>
+    </details>
+
+    <footer>Source <a href="https://transtats.bts.gov/PREZIP/">BTS Reporting Carrier On-Time Performance</a></footer>
+  </main>
+  <script src="{{ url_for('static', filename='dashboard.js') }}" defer></script>
+</body>
+</html>

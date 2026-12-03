@@ -1,0 +1,59 @@
+{
+  "source_title": "BTS Reporting Carrier On-Time Performance (1987-present)",
+  "source_url": "https://transtats.bts.gov/PREZIP/",
+  "sources": {
+    "6": {
+      "file": "On_Time_Reporting_Carrier_On_Time_Performance_1987_present_2025_6.zip",
+      "sha256": "087b75e4e059516ca1181e58955d062f341933adb2706e5b2404ed10c9ecbdc6"
+    },
+    "7": {
+      "file": "On_Time_Reporting_Carrier_On_Time_Performance_1987_present_2025_7.zip",
+      "sha256": "74309a3a734d5104b4c212390c06eb3acacff15124b9cea49ba7d69a609a0d19"
+    },
+    "8": {
+      "file": "On_Time_Reporting_Carrier_On_Time_Performance_1987_present_2025_8.zip",
+      "sha256": "405668b8a807266236a635efbc1e9364abfb756db1a5c895e45abc9c7b7684f1"
+    }
+  },
+  "retrieval_date": null,
+  "scope": {
+    "origin": "LGA",
+    "destination": "IAD",
+    "year": 2025,
+    "months": [
+      6,
+      7,
+      8
+    ]
+  },
+  "cleaning_rule_version": 1,
+  "raw_by_month": {
+    "6": {
+      "input": 611575,
+      "route": 59
+    },
+    "7": {
+      "input": 631428,
+      "route": 43
+    },
+    "8": {
+      "input": 602378,
+      "route": 107
+    }
+  },
+  "included": 209,
+  "exclusions": {
+    "other_route": 1845172
+  },
+  "diagnostics": {},
+  "status_counts": {
+    "completed": 191,
+    "canceled": 18
+  },
+  "arrival_delay_range": [
+    -34.0,
+    1094.0
+  ],
+  "processed_sha256": "027b29c63fe229706beb907a2c50a6f9469bc1a0b99c28889e3096931eef2162",
+  "dataset_version": "bts-lga-iad-2025-06-08-v1-027b29c63fe2"
+}
