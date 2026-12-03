@@ -1,0 +1,5 @@
+/data/raw/
+/data/processed/*
+!/data/processed/flights.csv
+!/data/processed/manifest.json
+/__pycache__/
