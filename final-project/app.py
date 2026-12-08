@@ -1,4 +1,4 @@
-"""Flask dashboard for nonstop routes between selected US airports."""
+"""Flask dashboard for nonstop routes between selected airports."""
 
 from collections import Counter, defaultdict
 import csv
@@ -8,29 +8,38 @@ import json
 from flask import Flask, jsonify, render_template, request
 
 from flight_analysis import (
-    AIRPORTS, DAYS, DEFAULT_ROUTE, MIN_FLIGHTS, ROUTE_SNAPSHOTS, WINDOWS,
+    AIRPORTS as DOMESTIC_AIRPORTS,
+    DAYS, DEFAULT_ROUTE, MIN_FLIGHTS, ROUTE_SNAPSHOTS, WINDOWS,
     cell_summary, compare, prediction,
 )
+
+from prepare_cirium import ROUTE as HANEDA_ROUTE, SNAPSHOT as HANEDA_SNAPSHOT
+
+AIRPORTS = dict(DOMESTIC_AIRPORTS)
+snapshots = dict(ROUTE_SNAPSHOTS)
+if (HANEDA_SNAPSHOT / "manifest.json").is_file():
+    AIRPORTS["HND"] = "Tokyo Haneda"
+    snapshots[HANEDA_ROUTE] = HANEDA_SNAPSHOT
 
 app = Flask(__name__)
 day_names = dict(zip(DAYS, (
     "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
 )))
 window_labels = {key: f"{key[:2]}:00–{key[3:]}:00" for key in WINDOWS}
-route_labels = {route: route.replace("-", " → ") for route in ROUTE_SNAPSHOTS}
+route_labels = {route: route.replace("-", " → ") for route in snapshots}
 carrier_labels = {
     "AA": "American Airlines", "AS": "Alaska Airlines", "B6": "JetBlue",
     "DL": "Delta Air Lines", "F9": "Frontier Airlines", "G4": "Allegiant Air",
     "MQ": "Envoy Air", "NK": "Spirit Airlines", "OH": "PSA Airlines",
     "OO": "SkyWest Airlines", "UA": "United Airlines", "WN": "Southwest Airlines",
-    "YX": "Republic Airways",
+    "YX": "Republic Airways", "NH": "All Nippon Airways", "JL": "Japan Airlines",
 }
 cutoffs = {"under15": "under15", "all": "all", "15": 15, "30": 30, "60": 60}
 selection_parameters = {"a_day", "b_day", "a_window", "b_window"}
 manifests, flights, carriers = {}, {}, {}
 cells = defaultdict(list)
 
-for route, snapshot in ROUTE_SNAPSHOTS.items():
+for route, snapshot in snapshots.items():
     manifest_path = snapshot / "manifest.json"
     path = snapshot / "flights.csv"
     if route != DEFAULT_ROUTE and not manifest_path.exists() and not path.exists():
@@ -213,11 +222,21 @@ def heatmap():
     route = get_route("carrier", "threshold", "outcome")
     carrier = get_carrier(route, default_carrier(route))
     threshold, outcome = get_outcome()
-    return response(route, {"cells": [
+    include_cancellations = outcome == "disruption"
+    result = {"cells": [
         annotate_cell(cell_summary(cells.get((route, carrier, day, window), []),
-                                   threshold, outcome == "disruption"), day, window)
+                                   threshold, include_cancellations), day, window)
         for day in DAYS for window in WINDOWS
-    ]})
+    ]}
+    if manifests[route].get("local_pilot"):
+        result["all_days"] = [
+            {"window": window_labels[window], **cell_summary(
+                [row for row in flights[route] if row["departure_window"] == window],
+                threshold, include_cancellations,
+            )}
+            for window in WINDOWS
+        ]
+    return response(route, result)
 
 
 @app.get("/api/v1/analysis/compare")

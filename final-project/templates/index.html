@@ -33,7 +33,7 @@
             {% endfor %}
           </select>
         </label>
-        <label for="carrier">Airline
+        <label for="carrier" id="carrier-control">Airline
           <select id="carrier"><option>Loading…</option></select>
         </label>
       </div>
@@ -63,7 +63,7 @@
       </label>
     </div>
 
-    <div class="selections">
+    <div class="selections" id="departure-selections">
       {% for side in ['a', 'b'] %}
       <fieldset>
         <legend>Departure {{ side | upper }}</legend>
@@ -93,7 +93,14 @@
     <noscript>This comparison requires JavaScript to retrieve the results.</noscript>
 
     <section id="view-compare" aria-label="Compare departures">
-    <section class="panel">
+    <section class="panel" id="pilot-summary" aria-labelledby="pilot-title" hidden>
+      <h2 id="pilot-title">When were San Francisco to Haneda flights late?</h2>
+      <p class="pilot-takeaway" id="pilot-takeaway" hidden></p>
+      <p class="context" id="pilot-outcome"></p>
+      <ul class="pilot-results" id="pilot-results" role="list"></ul>
+      <p class="context">These are San Francisco departure times from June through August 2025, across all days and airlines. Different airlines flew at different times, which can affect the comparison.</p>
+    </section>
+    <section class="panel" id="weekday-heatmap">
       <div class="panel-heading">
         <h2>Delay rates by departure window</h2>
         <label for="heatmap-target">Set
@@ -156,21 +163,23 @@
     <details class="panel" id="pipeline">
       <summary>How the data got here</summary>
       <div id="provenance"></div>
-      <div class="panel-heading">
-        <h2>Flights in the selected window</h2>
-        <label for="data-side">Show
-          <select id="data-side"><option value="a">Departure A</option><option value="b">Departure B</option></select>
-        </label>
-      </div>
-      <p class="context" id="data-context"></p>
-      <div id="data-results" class="table-scroll"></div>
-      <div class="pager">
-        <button type="button" id="previous">Previous</button>
-        <button type="button" id="next">Next</button>
+      <div id="flight-drilldown">
+        <div class="panel-heading">
+          <h2>Flights in the selected window</h2>
+          <label for="data-side">Show
+            <select id="data-side"><option value="a">Departure A</option><option value="b">Departure B</option></select>
+          </label>
+        </div>
+        <p class="context" id="data-context"></p>
+        <div id="data-results" class="table-scroll"></div>
+        <div class="pager">
+          <button type="button" id="previous">Previous</button>
+          <button type="button" id="next">Next</button>
+        </div>
       </div>
     </details>
 
-    <footer>Source <a href="https://transtats.bts.gov/PREZIP/">BTS Reporting Carrier On-Time Performance</a></footer>
+    <footer>Source <a id="data-source" href="https://transtats.bts.gov/PREZIP/">BTS Reporting Carrier On-Time Performance</a></footer>
   </main>
   <script src="{{ url_for('static', filename='dashboard.js') }}" defer></script>
 </body>

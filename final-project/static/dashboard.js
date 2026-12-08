@@ -21,6 +21,7 @@ const pageSize = 12;
 
 let currentRequest;
 let metadataRoute;
+let allDaysOnly = false;
 let selectedContext;
 let view = "compare";
 let offset = 0;
@@ -298,11 +299,13 @@ function showPrediction(result) {
   });
   const graphGuide = element("p");
   graphGuide.className = "context";
-  const compareLink = element("a", "Compare departures");
+  const compareLink = element("a", allDaysOnly ? "Delays by time of day" : "Compare departures");
   compareLink.href = "#view-compare";
   compareLink.addEventListener("click", openComparison);
-  graphGuide.append("Use ", compareLink,
-    " to see which of two specific time slots had fewer delays in the past. This chart checks whether time of day helped predict delays a month later. The closer an estimate is to the navy dot, the closer it came to what happened in August.");
+  graphGuide.append("Use ", compareLink, allDaysOnly
+    ? " to see how often flights were late in each time window across all days and airlines."
+    : " to see which of two specific time slots had fewer delays in the past.",
+    " This chart checks whether time of day helped predict delays a month later. The closer an estimate is to the navy dot, the closer it came to what happened in August.");
   target.prepend(summary, graphGuide);
   target.append(details);
 }
@@ -341,8 +344,58 @@ function showSensitivity(result) {
   });
 }
 
+function showPilotSummary(windows) {
+  const panel = byId("pilot-summary");
+  panel.hidden = !windows;
+  if (!windows) return;
+  const includeCancellations = outcome.value === "disruption";
+  const eventLabel = includeCancellations ? "arrived late or were canceled" : "arrived late";
+  const labels = {
+    "00:00–06:00": "Midnight to 6 a.m.",
+    "06:00–12:00": "6 a.m. to noon",
+    "12:00–18:00": "Noon to 6 p.m.",
+    "18:00–24:00": "6 p.m. to midnight"
+  };
+  byId("pilot-outcome").textContent = includeCancellations
+    ? `Counts flights that arrived at least ${cutoff.value} minutes late or were canceled.`
+    : `Counts flights that arrived at least ${cutoff.value} minutes late.`;
+
+  const ranked = windows.filter(window => window.rate !== null).sort((a, b) => a.rate - b.rate);
+  const takeaway = byId("pilot-takeaway");
+  takeaway.hidden = ranked.length < 2 || ranked[0].rate === ranked[1].rate;
+  if (!takeaway.hidden) {
+    const best = ranked[0];
+    takeaway.textContent = `Flights scheduled from ${labels[best.window].toLowerCase()} had the lowest rate in this sample. ${formatRate(best.rate)} ${eventLabel}.`;
+  }
+
+  byId("pilot-results").replaceChildren(...windows.map(window => {
+    const row = element("li");
+    const title = element("div");
+    title.className = "pilot-row-title";
+    title.append(element("strong", labels[window.window]));
+    row.append(title);
+    if (window.rate !== null) {
+      title.append(element("strong", formatRate(window.rate)));
+      const bar = element("progress");
+      bar.max = 1;
+      bar.value = window.rate;
+      bar.setAttribute("aria-hidden", "true");
+      row.append(bar, element("p", `${window.event_n} of ${window.eligible_n} flights ${eventLabel}.`));
+    } else {
+      const note = window.scheduled_n === 0
+        ? "No flights were scheduled in this time window."
+        : "Too few flights to show a rate.";
+      row.append(element("p", note));
+    }
+    return row;
+  }));
+}
+
 function showProvenance(payload) {
   const data = payload.result;
+  const sourceLink = byId("data-source");
+  sourceLink.href = data.source_url;
+  sourceLink.textContent = data.source_title + (data.local_pilot ? " (local pilot)" : "");
   const target = byId("provenance");
   const stages = [
     ["Acquisition", `${data.source_title} · June through August 2025 · ${payload.dataset_version}`],
@@ -381,6 +434,28 @@ async function loadRows(signal, pair) {
   byId("next").disabled = offset + pageSize >= result.total;
 }
 
+function updateViews() {
+  if (allDaysOnly && view === "sensitivity") view = "compare";
+  for (const button of viewButtons) {
+    const name = button.dataset.view;
+    const active = view === name;
+    button.hidden = allDaysOnly && name === "sensitivity";
+    button.setAttribute("aria-pressed", active);
+    byId(`view-${name}`).hidden = !active;
+    if (name === "compare") {
+      const label = allDaysOnly ? "Delays by time of day" : "Compare departures";
+      button.textContent = label;
+      byId("view-compare").setAttribute("aria-label", label);
+    }
+  }
+  document.querySelector(".views").classList.toggle("two-views", allDaysOnly);
+  byId("comparison-controls").hidden = view === "prediction";
+  byId("carrier-control").hidden = allDaysOnly && view !== "prediction";
+  byId("departure-selections").hidden = allDaysOnly;
+  byId("weekday-heatmap").hidden = allDaysOnly;
+  byId("flight-drilldown").hidden = allDaysOnly;
+}
+
 async function refresh() {
   currentRequest?.abort();
   const controller = new AbortController();
@@ -389,6 +464,7 @@ async function refresh() {
   message.hidden = false;
   message.textContent = "Loading results…";
   comparisonCards.hidden = differencePanel.hidden = true;
+  byId("pilot-summary").hidden = true;
   if (pipeline.open) {
     byId("data-results").replaceChildren();
     byId("data-context").textContent = "Select a day and time to see the flights.";
@@ -404,13 +480,23 @@ async function refresh() {
       carrier.value = payload.result.default_carrier;
       showProvenance(payload);
       metadataRoute = key;
+      allDaysOnly = Boolean(payload.result.local_pilot);
+      updateViews();
     }
     const base = { carrier: carrier.value, threshold: cutoff.value, outcome: outcome.value };
+    if (allDaysOnly && view === "compare") {
+      const { result } = await api("analysis/heatmap", base, signal);
+      if (signal.aborted) return;
+      showPilotSummary(result.all_days);
+      message.hidden = true;
+      return;
+    }
     const context = `${routeCode()}/${carrier.value}`;
     let heatmap;
-    if (view !== "prediction" || selectedContext !== context) {
-      heatmap = (await api("analysis/heatmap", base, signal)).result.cells;
+    if (!allDaysOnly && (view !== "prediction" || selectedContext !== context)) {
+      const result = (await api("analysis/heatmap", base, signal)).result;
       if (signal.aborted) return;
+      heatmap = result.cells;
       if (selectedContext !== context) {
         resetCells(heatmap);
         selectedContext = context;
@@ -446,7 +532,7 @@ async function refresh() {
       if (signal.aborted) return;
       showSensitivity(result);
     }
-    if (pipeline.open) await loadRows(signal, pair);
+    if (pipeline.open && !allDaysOnly) await loadRows(signal, pair);
     if (!signal.aborted) message.hidden = true;
   } catch (error) {
     if (!signal.aborted) message.textContent = error.message || "Could not load dashboard results.";
@@ -471,12 +557,7 @@ for (const id of ["carrier", "threshold", "outcome", "a-day", "a-window", "b-day
 for (const button of viewButtons) {
   button.addEventListener("click", () => {
     view = button.dataset.view;
-    for (const tab of viewButtons) {
-      const active = tab === button;
-      tab.setAttribute("aria-pressed", active);
-      byId(`view-${tab.dataset.view}`).hidden = !active;
-    }
-    byId("comparison-controls").hidden = view === "prediction";
+    updateViews();
     changeSelection();
   });
 }
