@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>COVID-19 Explorer</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css', v=versions['dashboard.css']) }}">
+  <script defer src="{{ url_for('plotly_js') }}"></script>
+  <script defer src="{{ url_for('static', filename='dashboard.js', v=versions['dashboard.js']) }}"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap">
+      <h1><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>COVID-19 Explorer</h1>
+      <a href="#sources">Data sources <span aria-hidden="true">↓</span></a>
+    </div>
+  </header>
+  <main class="wrap">
+    <div id="filters" aria-label="Dashboard filters" role="group">
+      <fieldset class="switch" id="metric" disabled>
+        <legend>Measure</legend>
+        <div>
+          <label><input type="radio" name="metric" value="cases" checked><span>Cases</span></label>
+          <label><input type="radio" name="metric" value="deaths"><span>Deaths</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="switch" id="geography" disabled>
+        <legend>Map by</legend>
+        <div>
+          <label><input type="radio" name="geography" value="area" checked><span>County</span></label>
+          <label><input type="radio" name="geography" value="state"><span>State</span></label>
+        </div>
+      </fieldset>
+      <div class="dates">
+        <label for="active-range">Reporting period</label>
+        <button id="active-range" aria-expanded="false" aria-controls="date-picker" disabled>
+          <span class="calendar-icon" aria-hidden="true"></span><span id="period">Loading dates…</span>
+          <span aria-hidden="true" class="chevron"></span>
+        </button>
+        <form id="date-picker" hidden>
+          <div id="presets"></div>
+          <div class="dates-row">
+            <label>From<input type="date" id="start" required></label>
+            <label>Through<input type="date" id="end" required></label>
+          </div>
+          <div class="date-actions">
+            <button id="cancel" type="button">Cancel</button>
+            <button id="apply">Apply dates</button>
+          </div>
+        </form>
+      </div>
+      <button id="reset" disabled><span aria-hidden="true">↺</span> Reset</button>
+    </div>
+    <div id="status" role="status">Loading county and state reports…</div>
+    <div class="dashboard" aria-busy="true">
+      <section class="panel map-panel" aria-labelledby="map-title">
+        <div class="map-heading">
+          <div>
+            <h2 id="map-title">Cases by county</h2>
+            <p class="subtitle">Net change over the selected period</p>
+          </div>
+          <div class="picker">
+            <span class="search-icon" aria-hidden="true"></span>
+            <input type="search" id="county-select" role="combobox" aria-label="Find a county" placeholder="Find a county"
+                   aria-autocomplete="list" aria-controls="places" aria-expanded="false" autocomplete="off" disabled>
+            <div id="places" role="listbox" aria-label="Locations" hidden></div>
+          </div>
+        </div>
+        <div id="county-map" aria-label="Reported COVID-19 counts"></div>
+        <div class="map-footer">
+          <span id="map-hint">Select a county to zoom in and compare trends.</span>
+          <button type="button" id="national-view" hidden>← Full U.S. map</button>
+          <span class="key">No data</span>
+        </div>
+      </section>
+      <section class="panel trend-panel" aria-labelledby="trend-title">
+        <h2 id="trend-title">Cumulative cases</h2>
+        <p id="trend-description" class="subtitle"></p>
+        <div id="totals" class="series"></div>
+        <div id="trend-chart" aria-label="Cumulative trends"></div>
+      </section>
+      <section class="panel average-panel" aria-labelledby="average-title">
+        <h2 id="average-title">7-day average of new cases</h2>
+        <p id="average-context" class="subtitle">Average daily reports over the previous seven days</p>
+        <div id="average-legend" class="series"></div>
+        <div id="average-chart" aria-label="Seven-day average trends"></div>
+      </section>
+      <section class="panel ranking-panel" aria-labelledby="ranking-title">
+        <h2 id="ranking-title">Top 10 counties by case rate</h2>
+        <p id="ranking-description" class="subtitle">Reported cases per 100,000 residents nationwide</p>
+        <div id="ranking-chart"></div>
+        <p class="note">Rates use 2021 population estimates. A few reports can produce a high rate in a small county. Hover over a bar for the count and population.</p>
+      </section>
+    </div>
+    <footer id="sources">
+      <h2>Data sources</h2>
+      <p>Cases and deaths from <a href="https://github.com/nytimes/covid-19-data">The New York Times</a>.
+        Population estimates from the <a href="https://www2.census.gov/programs-surveys/popest/datasets/2020-2021/counties/totals/co-est2021-alldata.csv">U.S. Census Bureau</a>.
+        Boundaries from <a href="https://github.com/plotly/datasets/blob/master/geojson-counties-fips.json">Plotly’s county GeoJSON</a>
+        and <a href="https://cdn.plot.ly/usa_110m.json">U.S. basemap</a>.</p>
+      <p>County views include county equivalents. The ranking covers matching counties in the 50 states and D.C. Reported cases can include repeat infections.</p>
+    </footer>
+  </main>
+</body>
+</html>
