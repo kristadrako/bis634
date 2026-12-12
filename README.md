@@ -4,7 +4,7 @@
 
 Code, results, and written responses for BIS 634: Computational Methods for Informatics.
 
-| Studio exercise | Topics and tasks | README | Code |
+| Studio exercise | Topics | Results | Code |
 | :--- | :--- | :--- | :--- |
 | **1. Standards** | COVID-19 case visualization, peak date comparisons, reporting anomalies, and population age and weight distributions. | [Results](1_standards/readme-standards.md) | [COVID-19 Case Trends and Peak Dates](1_standards/exercise1.ipynb) · [Population Age and Weight Analysis](1_standards/exercise2.ipynb) |
 | **2. Data Structures and Analysis of Algorithms** | XML patient records, demographic distributions, binary search, age range queries, prefix sums, and sorting algorithm benchmarks. | [Results](2_datastructures/README-datastructures.md) | [Patient Demographics and Efficient Searches](2_datastructures/exercise1_datasearch.ipynb) · [Sorting Algorithm Runtime Benchmarks](2_datastructures/exercise2_alganalysis.ipynb) |
@@ -17,6 +17,6 @@ Code, results, and written responses for BIS 634: Computational Methods for Info
 | **9. Flask and Plotly** | COVID-19 choropleth maps, county and state trend comparisons, seven-day averages, and population-adjusted county rankings. | [Results](9_flaskandplotly/README-flaskandplotly.md) · [Run dashboard online](https://codespaces.new/kristadrako/bis634?quickstart=1) | [Flask Dashboard](9_flaskandplotly/app.py) · [Plotly Visualizations](9_flaskandplotly/static/dashboard.js) |
 | **Final Project – When should I fly to avoid delays?** | Flight data cleaning, departure time comparisons, sensitivity to delay cutoffs and cancellations, delay prediction, and a Flask dashboard with a REST API. | [Results](final-project/README.md) · [Run dashboard online](https://codespaces.new/kristadrako/bis634?quickstart=1&devcontainer_path=.devcontainer%2Fflight-dashboard%2Fdevcontainer.json) | [Flight Delay Analysis](final-project/flight_analysis.ipynb) · [Flask Dashboard and API](final-project/app.py) |
 
-## Tools
+## Tools and APIs
 
 Python · Jupyter Notebook · pandas · NumPy · Matplotlib · Plotly · Flask · JavaScript · scikit-learn · PyTorch · Hugging Face Transformers · NCBI Entrez API · GitHub REST API · Cirium Sky API
