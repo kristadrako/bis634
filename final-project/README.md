@@ -2,7 +2,7 @@
 
 [Run the dashboard in GitHub Codespaces](https://codespaces.new/kristadrako/bis634?quickstart=1&devcontainer_path=.devcontainer%2Fflight-dashboard%2Fdevcontainer.json)
 
-Sign in to GitHub and create or resume the **Flight Delay Dashboard** codespace. The dashboard starts automatically with the domestic flight data included in the repository. If the page does not open, select **Ports** and open **Flight Delay Dashboard** on port **8000**.
+In your codespace, open the **Ports** tab and select the globe icon beside **Flight Delay Dashboard** (port **8000**).
 
 I started with a choice I might actually face when booking a flight. If I’m flying United from San Francisco to Chicago on a Monday, is it worth getting up early for a morning flight? From June through August 2025, **9 of 37 morning flights** arrived at least 15 minutes late, compared with **7 of 50 evening flights**. The evening flights had the lower delay rate that summer, but the sample leaves room for either time to be more reliable.
 
