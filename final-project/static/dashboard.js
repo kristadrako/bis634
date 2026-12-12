@@ -16,11 +16,91 @@ const points = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "exceptZero"
 });
 const outcomeLabels = { delay: "Delay only", disruption: "Delay or cancellation" };
+const rateLabels = { delay: "delay rate", disruption: "rate of delays or cancellations" };
 const colors = ["deepskyblue", "hotpink"];
 const pageSize = 12;
+const dayparts = {
+  "00-06": ["Overnight", "12–6 am"],
+  "06-12": ["Morning", "6 am–noon"],
+  "12-18": ["Afternoon", "noon–6 pm"],
+  "18-24": ["Evening", "6 pm–12 am"]
+};
+const manual = element("details");
+manual.id = "manual-selections";
+const selections = byId("departure-selections");
+selections.before(manual);
+manual.append(element("summary", "Choose by day and time"), selections);
+let compareManualOpen = false;
+
+const heatNote = element("p");
+heatNote.id = "heatmap-note";
+heatNote.className = "context heat-note";
+byId("heatmap-table").after(heatNote);
+
+// Keep the two selected flights in view while the traveler explores the week.
+const gridPanel = byId("weekday-heatmap");
+const nextSide = byId("heatmap-target");
+const pairBar = element("div");
+pairBar.className = "pair-bar";
+pairBar.setAttribute("role", "group");
+pairBar.setAttribute("aria-label", "Choose which departure to change");
+gridPanel.querySelector(".context").after(pairBar);
+nextSide.closest("label").hidden = true;
+const resultLink = element("a", "View results ↓");
+resultLink.className = "result-link";
+resultLink.href = "#departure-results";
+resultLink.hidden = true;
+comparisonCards.id = "departure-results";
+comparisonCards.tabIndex = -1;
+gridPanel.querySelector(".panel-heading").append(resultLink);
+
+const pairButtons = ["a", "b"].map(side => {
+  const button = element("button");
+  button.type = "button";
+  button.value = side;
+  const letter = element("span", side.toUpperCase());
+  letter.className = "pair-letter";
+  const text = element("span");
+  text.className = "pair-text";
+  text.append(element("small", "Departure " + side.toUpperCase()), element("strong", "Choose a time"));
+  button.append(letter, text, element("b", "—"));
+  button.addEventListener("click", () => {
+    nextSide.value = side;
+    showNextSide();
+  });
+  pairBar.append(button);
+  return button;
+});
+function showNextSide() {
+  for (const button of pairButtons) {
+    button.setAttribute("aria-pressed", String(nextSide.value === button.value && !button.disabled));
+  }
+}
+
+const swap = element("button");
+swap.type = "button";
+swap.id = "swap";
+swap.className = "route-swap";
+swap.append(icon("M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"));
+destination.closest("label").before(swap);
+
+const viewPaths = {
+  compare: "M3 6h7v5H3zM14 6h7v5h-7zM3 15h7m4 0h7",
+  prediction: "M3 4v16h18M5 15l5-6 4 3 6-8",
+  sensitivity: "M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-6 2v4"
+};
+for (const button of viewButtons) {
+  const label = element("span", button.textContent.trim());
+  label.className = "view-label";
+  const symbol = icon(viewPaths[button.dataset.view]);
+  symbol.classList.add("view-icon");
+  button.replaceChildren(symbol, label);
+  button.setAttribute("aria-controls", `view-${button.dataset.view}`);
+}
 
 let currentRequest;
 let metadataRoute;
+let minimumFlights = 20;
 let allDaysOnly = false;
 let selectedContext;
 let view = "compare";
@@ -32,11 +112,20 @@ function element(tag, text) {
   return node;
 }
 
+function icon(path) {
+  const svg = graphic("svg", { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none",
+    stroke: "currentColor", "stroke-width": 1.7, "stroke-linecap": "round",
+    "stroke-linejoin": "round", "aria-hidden": "true", focusable: "false" });
+  svg.append(graphic("path", { d: path }));
+  return svg;
+}
+
 function showTable(target, headings, rows) {
   const table = element("table");
   const header = table.createTHead().insertRow();
   for (const heading of headings) {
-    const cell = element("th", heading);
+    const cell = element("th");
+    cell.append(heading);
     cell.scope = "col";
     header.append(cell);
   }
@@ -76,6 +165,10 @@ function updateAirportSelection() {
     const previousOrigin = metadataRoute?.split("-")[0];
     destination.value = available.includes(previousOrigin) ? previousOrigin : available[0];
   }
+  const reverseOrigin = [...origin.options].find(option => option.value === destination.value);
+  swap.hidden = !reverseOrigin?.dataset.destinations.split(" ").includes(origin.value);
+  swap.title = `Swap airports to see ${destination.value} to ${origin.value}`;
+  swap.setAttribute("aria-label", swap.title);
   byId("route-heading").textContent =
     `Traveling between ${origin.selectedOptions[0].dataset.city} and ${destination.selectedOptions[0].dataset.city}`;
 }
@@ -114,63 +207,134 @@ function resetCells(cells) {
 }
 
 function showHeatmap(cells, pair, noAvailableWindows) {
-  byId("heatmap-target").disabled = noAvailableWindows;
+  const container = byId("heatmap-table");
+  const target = byId("heatmap-target");
+  target.disabled = noAvailableWindows;
+  for (const button of pairButtons) {
+    const side = button.value;
+    const cell = cells.find(c => c.weekday === pair[`${side}_day`] &&
+      c.departure_window === pair[`${side}_window`]);
+    const name = cell ? `${cell.day_name} ${dayparts[cell.departure_window][0].toLowerCase()}` : "Choose a time";
+    button.querySelector("strong").textContent = name;
+    button.querySelector("b").textContent = cell?.available ? formatRate(cell.rate) : "—";
+    button.disabled = noAvailableWindows;
+    button.setAttribute("aria-label", `Change departure ${side.toUpperCase()}, ${name}`);
+  }
+  showNextSide();
+  gridPanel.querySelector("h2").textContent = outcome.value === "delay"
+    ? "When were flights delayed?" : "When were flights delayed or canceled?";
+  gridPanel.querySelector(".context").textContent = noAvailableWindows
+    ? `Times are local to ${origin.selectedOptions[0].dataset.city}.`
+    : `Pick two time slots to compare. Times are local to ${origin.selectedOptions[0].dataset.city}.`;
+  const focused = container.contains(document.activeElement) ? document.activeElement.dataset.slot : null;
+  const eventText = `arrived at least ${cutoff.value} minutes late`
+    + (outcome.value === "disruption" ? " or were canceled" : "");
   const rows = [];
   for (let index = 0; index < cells.length; index += 4) {
     const day = cells.slice(index, index + 4);
     rows.push([day[0].weekday, ...day.map(cell => {
-      const selected = ["a", "b"].find(side =>
-        pair[`${side}_day`] === cell.weekday && pair[`${side}_window`] === cell.departure_window);
-      const button = element("button", `${selected ? selected.toUpperCase() + " · " : ""}${formatRate(cell.rate)}`);
+      const selected = cell.available ? ["a", "b"].filter(side =>
+        pair[`${side}_day`] === cell.weekday && pair[`${side}_window`] === cell.departure_window) : [];
+      const noFlights = cell.scheduled_n === 0;
+      const rateText = cell.available ? formatRate(cell.rate) : noFlights ? "—" : "Too few";
+      const button = element("button");
       button.type = "button";
       button.className = "heat-cell";
-      button.disabled = noAvailableWindows || cell.eligible_n === 0;
-      if (selected) button.dataset.selected = selected;
-      button.setAttribute("aria-label",
-        `${cell.day_name} ${cell.window}, ${formatRate(cell.rate)}, ${cell.event_n} of ${cell.eligible_n} eligible${selected ? ", departure " + selected.toUpperCase() : ""}`);
-      button.append(element("small", `${cell.event_n}/${cell.eligible_n}`));
-      if (cell.rate !== null) {
+      button.dataset.slot = `${cell.weekday}-${cell.departure_window}`;
+      button.disabled = !cell.available;
+      button.setAttribute("aria-pressed", String(selected.length > 0));
+      if (!cell.available) button.dataset.missing = noFlights ? "no-flights" : "too-few";
+      if (selected.length) {
+        button.dataset.selected = selected.join(" ");
+        const badge = element("span", selected.join("/").toUpperCase());
+        badge.className = "heat-badge";
+        button.append(badge, " ");
+      }
+      const value = element("span", rateText);
+      value.className = "heat-value";
+      button.append(value);
+      const counts = `${cell.event_n} of ${cell.eligible_n} flights ${eventText}.`;
+      const description = noFlights ? "No scheduled flights." : cell.available
+        ? `${rateText}. ${counts}` : `Too few flights to show a rate. ${counts}`;
+      const picked = selected.length ? ` Selected for Departure ${selected.map(side => side.toUpperCase()).join(" and ")}.` : "";
+      button.setAttribute("aria-label", `${cell.day_name}, ${cell.window}. ${description}${picked}`);
+      button.title = description;
+      if (!noFlights) {
+        const count = element("small", `${cell.event_n}/${cell.eligible_n}`);
+        count.className = "heat-count";
+        button.append(count);
+      }
+      if (cell.available) {
         button.style.backgroundColor = `color-mix(in srgb, var(--heat-high) ${cell.rate * 100}%, var(--heat-low))`;
       }
       button.addEventListener("click", () => {
-        const target = byId("heatmap-target");
+        button.focus({ preventScroll: true });
         const side = target.value;
         setCell(side, cell.weekday, cell.departure_window);
         target.value = side === "a" ? "b" : "a";
-        target.focus();
+        showNextSide();
         changeSelection();
       });
       return button;
     })]);
   }
-  const table = showTable(byId("heatmap-table"), ["Day", ...cells.slice(0, 4).map(cell => cell.window)], rows);
+  const headers = cells.slice(0, 4).map(cell => {
+    const [name, hours] = dayparts[cell.departure_window];
+    const group = document.createDocumentFragment();
+    const title = element("span", name);
+    title.className = "daypart";
+    const time = element("small", hours);
+    time.className = "daypart-hours";
+    group.append(title, " ", time);
+    return group;
+  });
+  const table = showTable(container, ["Day", ...headers], rows);
   table.className = "heatmap";
+  table.setAttribute("aria-label", "Flight delays by weekday and local departure time");
+  table.setAttribute("aria-describedby", heatNote.id);
+  for (const row of table.tBodies[0].rows) {
+    const header = element("th", row.cells[0].textContent);
+    header.scope = "row";
+    row.cells[0].replaceWith(header);
+  }
+  const sample = cells.find(cell => cell.available && cell.event_n > 0) ?? cells.find(cell => cell.available);
+  const example = sample
+    ? `For example, ${sample.event_n}/${sample.eligible_n} means ${sample.event_n} of ${sample.eligible_n} flights ${eventText}.`
+    : `The counts show how many flights ${eventText} out of those with a known outcome.`;
+  heatNote.textContent = `${example} A dash means no flights were scheduled. “Too few” means fewer than ${minimumFlights} flights could be counted.`;
+  if (focused) table.querySelector(`[data-slot="${focused}"]:not([disabled])`)?.focus({ preventScroll: true });
 }
 
 function showComparison(result) {
+  const rateLabel = rateLabels[result.outcome];
   for (const side of ["a", "b"]) {
     const cell = result[side];
     const card = byId(`result-${side}`);
     const rate = card.querySelector(".rate");
     const bar = card.querySelector("progress");
-    card.querySelector("h2").textContent = `${side.toUpperCase()} · ${cell.day_name}`;
+    card.querySelector("h2").textContent = `Departure ${side.toUpperCase()} · ${cell.day_name} ${dayparts[cell.departure_window][0].toLowerCase()}`;
     card.querySelector(".window").textContent = `${cell.window} local departure time`;
     rate.textContent = formatRate(cell.rate);
     rate.toggleAttribute("data-missing", cell.rate === null);
+    bar.setAttribute("aria-label", `Departure ${side.toUpperCase()} ${rateLabel}`);
     bar.hidden = cell.rate === null;
     bar.value = cell.rate ?? 0;
     card.querySelector(".counts").textContent =
-      `${cell.event_n} of ${cell.eligible_n} eligible flights · ${outcomeLabels[result.outcome]}`;
+      `${cell.event_n} of ${cell.eligible_n} flights arrived at least ${cutoff.value} minutes late`
+      + (result.outcome === "disruption" ? " or were canceled." : ".");
     card.querySelector(".scheduled").textContent =
       `${cell.scheduled_n} scheduled · ${cell.canceled_n} canceled · ${cell.diverted_n} diverted · ${cell.missing_delay_n} missing delay`;
   }
-  byId("gap").textContent = result.difference_pp === null
-    ? "Comparison unavailable" : `${formatPoints(result.difference_pp)} percentage points`;
+  const difference = result.difference_pp;
+  byId("difference-title").textContent = "How did the two departures compare?";
+  byId("gap").textContent = difference === null ? "Too few flights to compare"
+    : difference === 0 ? `Both departures had the same ${rateLabel}.`
+    : `Departure ${difference < 0 ? "B" : "A"} had the lower ${rateLabel}.`;
   const context = byId("comparison-context");
   const delta = result.difference_pp;
   context.hidden = delta === null;
   if (delta === 0) {
-    context.textContent = "The two selected departure windows had the same rate in this sample.";
+    context.textContent = `Both windows had a ${rateLabel} of ${formatRate(result.a.rate)} in this sample.`;
   } else if (delta !== null) {
     const lower = delta < 0 ? result.b : result.a;
     const higher = delta < 0 ? result.a : result.b;
@@ -179,14 +343,14 @@ function showComparison(result) {
     const events = result.outcome === "disruption" ? "delays or cancellations" : "delays";
     const uncertain = result.ci95_pp && result.ci95_pp[0] <= 0 && result.ci95_pp[1] >= 0;
     context.textContent = `In this sample, ${label(lower)} had about ${gap} fewer ${events} per 100 eligible flights than ${label(higher)}.`
-      + (uncertain ? " The interval includes zero, so it’s unclear which window is more reliable." : "");
+      + (uncertain ? " With this many flights, either departure could still be the more reliable choice." : "");
   }
   byId("interval").textContent = result.ci95_pp
-    ? `Approximate 95% interval: ${formatInterval(result.ci95_pp)} percentage points`
+    ? `B minus A was ${formatPoints(delta)} percentage points (approximate 95% interval, ${formatInterval(result.ci95_pp)}).`
     : (result.difference_pp === null
       ? "Both windows need at least 20 eligible flights."
       : "There were too few eligible service dates or valid draws for an interval.");
-  comparisonCards.hidden = differencePanel.hidden = false;
+  resultLink.hidden = comparisonCards.hidden = differencePanel.hidden = false;
 }
 
 function graphic(tag, attributes, text) {
@@ -196,49 +360,61 @@ function graphic(tag, attributes, text) {
   return node;
 }
 
+// Draw against the width available to the graph so phone labels keep their reading size.
+const chartObservers = new WeakMap();
 function plot(target, { title, labels, series, ticks, formatY, domain, areaLabels }) {
-  const left = 56, top = 14, width = 490, height = 170;
-  const svg = graphic("svg", {
-    class: "plot", viewBox: areaLabels ? "0 0 660 220" : "0 0 570 220",
-    role: "img", "aria-label": title
-  });
-  const y = value => top + height * (domain[1] - value) / (domain[1] - domain[0]);
-  const x = index => left + 32 + index * (width - 64) / Math.max(1, labels.length - 1);
-  for (const tick of ticks) {
-    svg.append(graphic("line", { x1: left, x2: left + width, y1: y(tick), y2: y(tick),
-      stroke: tick === 0 ? "#8297b3" : "#d0dced" }));
-    svg.append(graphic("text", { x: left - 8, y: y(tick) + 4, "text-anchor": "end" }, formatY(tick)));
-  }
-  if (areaLabels) {
-    areaLabels.forEach(([value, label, emphasized]) => {
-      svg.append(graphic("text", {
-        x: left + width + 10, y: y(value) + 4,
-        class: emphasized ? "area-label is-emphasized" : "area-label"
-      }, label));
-    });
-  }
-  labels.forEach((label, index) => {
-    svg.append(graphic("text", { x: x(index), y: 205, "text-anchor": "middle" }, label));
-  });
+  chartObservers.get(target)?.disconnect();
+  const svg = graphic("svg", { class: "plot", role: "img", "aria-label": title });
   const key = element("div");
   key.className = "plot-key context";
-  series.forEach(({ label, values, intervals, color: seriesColor }, index) => {
-    const color = seriesColor ?? colors[index];
+  series.forEach(({ label, color }, index) => {
     const legend = element("span", label);
-    legend.style.setProperty("--series", color);
+    legend.style.setProperty("--series", color ?? colors[index]);
     key.append(legend);
-    values.forEach((value, position) => {
-      if (value === null) return;
-      const px = x(position) + (index - (series.length - 1) / 2) * 9;
-      const bounds = intervals?.[position];
-      if (bounds) {
-        svg.append(graphic("line", { x1: px, x2: px, y1: y(bounds[0]), y2: y(bounds[1]),
-          stroke: color, "stroke-width": 2 }));
-      }
-      svg.append(graphic("circle", { cx: px, cy: y(value), r: 4, fill: color }));
-    });
   });
   target.prepend(svg, key);
+  let drawnWidth = 0;
+  function draw() {
+    const total = Math.floor(svg.getBoundingClientRect().width);
+    if (total < 1 || total === drawnWidth) return;
+    drawnWidth = total;
+    const left = total < 420 ? 45 : 56;
+    const right = total - (areaLabels ? 99 : 13);
+    const width = right - left, top = 18, height = 160;
+    const y = value => top + height * (domain[1] - value) / (domain[1] - domain[0]);
+    const x = index => left + (index + .5) * width / labels.length;
+    svg.setAttribute("viewBox", `0 0 ${total} 212`);
+    svg.replaceChildren();
+    for (const tick of ticks) {
+      svg.append(graphic("line", { x1: left, x2: right, y1: y(tick), y2: y(tick),
+        stroke: tick === 0 ? "#8297b3" : "#d0dced" }));
+      svg.append(graphic("text", { x: left - 6, y: y(tick) + 4, "text-anchor": "end" }, formatY(tick)));
+    }
+    for (const [value, label, emphasized] of areaLabels ?? []) {
+      svg.append(graphic("text", { x: right + 7, y: y(value) + 4,
+        class: emphasized ? "area-label is-emphasized" : "area-label" }, label));
+    }
+    labels.forEach((label, index) => {
+      svg.append(graphic("text", { x: x(index), y: 199, "text-anchor": "middle" }, label));
+    });
+    series.forEach(({ values, intervals, color: seriesColor }, index) => {
+      const color = seriesColor ?? colors[index];
+      values.forEach((value, position) => {
+        if (value === null) return;
+        const px = x(position) + (index - (series.length - 1) / 2) * 9;
+        const bounds = intervals?.[position];
+        if (bounds) {
+          svg.append(graphic("line", { x1: px, x2: px, y1: y(bounds[0]), y2: y(bounds[1]),
+            stroke: color, "stroke-width": 2 }));
+        }
+        svg.append(graphic("circle", { cx: px, cy: y(value), r: 4, fill: color }));
+      });
+    });
+  }
+  draw();
+  const observer = new ResizeObserver(draw);
+  observer.observe(svg);
+  chartObservers.set(target, observer);
 }
 
 function openComparison(event) {
@@ -279,19 +455,24 @@ function showPrediction(result) {
   const overallRate = fallbacks.baseline_to_overall ?? 0;
   if (airlineRate || overallRate) {
     details.append(element("p",
-      `When there were too few earlier flights for a window, I used the airline’s overall estimate for ${airlineRate} flights in the time-of-day model. The airline-only model used the rate across all airlines for ${overallRate} flights when airline data was sparse.`));
+      `When there were too few earlier flights for a window, I used the airline’s overall estimate for ${airlineRate} flights in the time-of-day model. The airline-only model used the delay rate across all airlines for ${overallRate} flights when airline data was sparse.`));
   }
   const rows = ["00-06", "06-12", "12-18", "18-24"].map(window => [window, result.by_window[window]]);
   showTable(target, ["Window", "Test flights", "Observed", "Carrier only", "Carrier + window"],
     rows.map(([window, row]) => [window, row.test_n, formatRate(row.observed_rate),
       formatRate(row.baseline_mean), formatRate(row.expanded_mean)]));
+  const predictionTable = target.querySelector("table");
+  const scroll = element("div");
+  scroll.className = "table-scroll";
+  predictionTable.replaceWith(scroll);
+  scroll.append(predictionTable);
   plot(target, {
     title: "Observed and predicted August delay rates by time window",
-    labels: rows.map(([window]) => window),
+    labels: rows.map(([window]) => dayparts[window][0]),
     series: [
-      ["Observed", "observed_rate", "#142743"],
-      ["Carrier only", "baseline_mean", "deepskyblue"],
-      ["Carrier + window", "expanded_mean", "hotpink"]
+      ["What happened", "observed_rate", "#142743"],
+      ["Airline only", "baseline_mean", "deepskyblue"],
+      ["Airline and time", "expanded_mean", "hotpink"]
     ].map(([label, key, color]) => ({
       label, color, values: rows.map(([, row]) => row[key])
     })),
@@ -313,7 +494,7 @@ function showPrediction(result) {
 function showSensitivity(result) {
   const target = byId("sensitivity-results");
   const table = showTable(target,
-    ["Cutoff", "Outcome", "A eligible", "B eligible", "B − A (pp)", "95% interval (pp)", "Lower rate"],
+    ["Cutoff", "Outcome", "A eligible", "B eligible", "B − A (pp)", "95% interval (pp)", "Lower delay or cancellation rate"],
     result.scenarios.map(row => [
       `${row.threshold}+ min`, outcomeLabels[row.outcome], row.eligible_a, row.eligible_b,
       formatPoints(row.difference_pp), formatInterval(row.ci95_pp),
@@ -324,13 +505,17 @@ function showSensitivity(result) {
   if (selectedIndex !== -1) {
     table.tBodies[0].rows[selectedIndex].className = "active-scenario";
   }
+  const scroll = element("div");
+  scroll.className = "table-scroll";
+  table.replaceWith(scroll);
+  scroll.append(table);
   const lowerWindow = result.scenarios[selectedIndex]?.lower_event_window;
   const extent = Math.max(5, ...result.scenarios.flatMap(row =>
     (row.ci95_pp ?? [row.difference_pp ?? 0]).map(Math.abs)));
   const bound = Math.ceil(extent / 5) * 5;
   plot(target, {
     title: "Departure B minus A. Above zero A looks better, below zero B looks better."
-      + (lowerWindow ? ` Departure ${lowerWindow} has the lower rate for the selected settings.` : ""),
+      + (lowerWindow ? ` Departure ${lowerWindow} had the lower ${rateLabels[outcome.value]} for the selected settings.` : ""),
     labels: ["15 min", "30 min", "60 min"],
     series: Object.entries(outcomeLabels).map(([code, label]) => {
       const rows = result.scenarios.filter(row => row.outcome === code);
@@ -365,7 +550,7 @@ function showPilotSummary(windows) {
   takeaway.hidden = ranked.length < 2 || ranked[0].rate === ranked[1].rate;
   if (!takeaway.hidden) {
     const best = ranked[0];
-    takeaway.textContent = `Flights scheduled from ${labels[best.window].toLowerCase()} had the lowest rate in this sample. ${formatRate(best.rate)} ${eventLabel}.`;
+    takeaway.textContent = `Flights scheduled from ${labels[best.window].toLowerCase()} had the lowest ${rateLabels[outcome.value]} in this sample. ${formatRate(best.rate)} ${eventLabel}.`;
   }
 
   byId("pilot-results").replaceChildren(...windows.map(window => {
@@ -444,14 +629,26 @@ function updateViews() {
     byId(`view-${name}`).hidden = !active;
     if (name === "compare") {
       const label = allDaysOnly ? "Delays by time of day" : "Compare departures";
-      button.textContent = label;
+      button.querySelector(".view-label").textContent = label;
       byId("view-compare").setAttribute("aria-label", label);
     }
   }
   document.querySelector(".views").classList.toggle("two-views", allDaysOnly);
   byId("comparison-controls").hidden = view === "prediction";
   byId("carrier-control").hidden = allDaysOnly && view !== "prediction";
-  byId("departure-selections").hidden = allDaysOnly;
+  manual.hidden = allDaysOnly || view === "prediction";
+  if (!manual.hidden) {
+    if (view === "compare") {
+      if (!byId("weekday-heatmap").contains(manual)) {
+        byId("weekday-heatmap").append(manual);
+        manual.open = compareManualOpen;
+      }
+    } else if (!byId("comparison-controls").contains(manual)) {
+      compareManualOpen = manual.open;
+      byId("comparison-controls").append(manual);
+      manual.open = true;
+    }
+  }
   byId("weekday-heatmap").hidden = allDaysOnly;
   byId("flight-drilldown").hidden = allDaysOnly;
 }
@@ -463,7 +660,7 @@ async function refresh() {
   const { signal } = controller;
   message.hidden = false;
   message.textContent = "Loading results…";
-  comparisonCards.hidden = differencePanel.hidden = true;
+  resultLink.hidden = comparisonCards.hidden = differencePanel.hidden = true;
   byId("pilot-summary").hidden = true;
   if (pipeline.open) {
     byId("data-results").replaceChildren();
@@ -478,6 +675,7 @@ async function refresh() {
       carrier.replaceChildren(...payload.result.carriers.map(item =>
         new Option(`${item.name} (${item.carrier})`, item.carrier)));
       carrier.value = payload.result.default_carrier;
+      minimumFlights = payload.result.minimum_flights;
       showProvenance(payload);
       metadataRoute = key;
       allDaysOnly = Boolean(payload.result.local_pilot);
@@ -543,6 +741,17 @@ function changeSelection() {
   offset = 0;
   refresh();
 }
+
+swap.addEventListener("click", () => {
+  if (swap.hidden) return;
+  const previousOrigin = origin.value;
+  origin.value = destination.value;
+  destination.value = previousOrigin;
+  updateAirportSelection();
+  changeSelection();
+});
+updateAirportSelection();
+updateViews();
 
 for (const airport of [origin, destination]) {
   airport.addEventListener("change", () => {

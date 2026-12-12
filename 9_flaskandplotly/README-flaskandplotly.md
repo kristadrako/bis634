@@ -1,8 +1,12 @@
-# Studio Exercise 10 – Flask and Plotly
+# Studio Exercise 9 – Flask and Plotly
 
 ## COVID-19 Dashboard
 
-I used Flask and Plotly to explore reported COVID-19 cases and deaths in the U.S. I can click a county on the map or search for it by name to compare its trends with the state. Hovering over a county shows its name, count, and last reporting date.
+[Run the dashboard in GitHub Codespaces](https://codespaces.new/kristadrako/bis634?quickstart=1)
+
+Sign in to GitHub and create or resume a codespace for this repository. The first launch downloads the data and may take a few minutes. If the dashboard does not open automatically, open the **Ports** tab and select the forwarded address for **COVID-19 Explorer** on port **8000**.
+
+I used Flask and Plotly to explore reported COVID-19 cases and deaths in the U.S. I can click a county on the map or search for it by name to compare its trends with the state. Selecting a county zooms the map to its state. **Full U.S. map** returns to the national view. Hovering over a county shows its name, count, and last reporting date.
 
 I used buttons for cases and deaths and for the county and state views so I could switch between them without reentering the dates. Under **Reporting period**, I can choose a year or enter a custom date range. **Reset** returns to New Haven County and shows cases for the full period.
 

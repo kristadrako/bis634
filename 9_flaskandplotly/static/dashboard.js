@@ -223,10 +223,17 @@ function renderMap(areas, metric, mode, selected) {
   search.placeholder = `Find a ${scope}`;
   search.setAttribute("aria-label", search.placeholder);
   map.setAttribute("aria-label", `Reported ${metric} by ${scope}, net count`);
-  const geography = focused
-    ? { visible: false, fitbounds: "geojson", projection: { type: "mercator" } }
-    : { scope: "usa", showland: true, landcolor: "#e4e9ee", lakecolor: "#fff", subunitcolor: "#9db1c5" };
-  return Plotly.react(map, [{
+  let geography = { scope: "usa", showland: true, landcolor: "#e4e9ee", lakecolor: "#fff", subunitcolor: "#9db1c5" };
+  if (focused) {
+    geography = { visible: false, fitbounds: "geojson", projection: { type: "mercator" } };
+    // The Aleutians cross the date line. Center this view on Alaska's hemisphere.
+    if (focused.fips === "02") {
+      geography = { visible: false, projection: {
+        type: "orthographic", rotation: { lon: -154, lat: 62 }, scale: 4.2,
+      } };
+    }
+  }
+  const traces = [{
     type: "choropleth",
     ...(stateMode ? { locationmode: "USA-states" } : { geojson: stateBoundaries }),
     locations, z: values,
@@ -240,7 +247,20 @@ function renderMap(areas, metric, mode, selected) {
     colorbar: { orientation: "h", x: .5, xanchor: "center", y: 0, yanchor: "bottom",
       tickformat: "~s", thickness: 9, len: .83, outlinewidth: 0, tickfont: { size: 11 }, nticks: 5 },
     hovertemplate: `<b>%{customdata[0]}</b><br>%{z:,} ${metric} (net)<br>Last report %{customdata[1]}<extra></extra>`,
-  }], {
+  }];
+  if (focused) {
+    const colored = new Set(locations);
+    const missing = stateBoundaries.features.filter(feature => !colored.has(feature.id));
+    if (missing.length) traces.push({
+      type: "choropleth", geojson: stateBoundaries,
+      locations: missing.map(feature => feature.id), z: missing.map(() => 0),
+      colorscale: [[0, "#e4e9ee"], [1, "#e4e9ee"]], showscale: false,
+      marker: { line: { color: "#9db1c5", width: 0.4 } },
+      text: missing.map(feature => feature.properties.NAME),
+      hovertemplate: "%{text}<br>No reports for these dates<extra></extra>",
+    });
+  }
+  return Plotly.react(map, traces, {
     font, autosize: true,
     margin: { l: 0, r: 0, t: 0, b: 0 },
     geo: { ...geography, domain: { y: [phone.matches ? .19 : .14, 1] } },

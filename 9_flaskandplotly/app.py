@@ -219,6 +219,6 @@ def plotly_js():
 
 @app.get("/map-data/<name>")
 def map_asset(name):
-    if name not in {"geojson-counties-fips.json", "usa_110m.json"}:
+    if name not in {"geojson-counties-fips.json", "usa_110m.json", "world_110m.json"}:
         abort(404)
     return send_from_directory(DATA, name)

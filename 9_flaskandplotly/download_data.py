@@ -10,6 +10,7 @@ SOURCES = {
     POPULATION_FILE: "https://www2.census.gov/programs-surveys/popest/datasets/2020-2021/counties/totals/co-est2021-alldata.csv",
     **{name: f"{NYT}/{name}" for name in [*COUNTY_FILES, "us-states.csv"]},
     "geojson-counties-fips.json": "https://raw.githubusercontent.com/plotly/datasets/master/geojson-counties-fips.json",
+    "world_110m.json": "https://cdn.plot.ly/world_110m.json",
     "usa_110m.json": "https://cdn.plot.ly/usa_110m.json",
 }
 
