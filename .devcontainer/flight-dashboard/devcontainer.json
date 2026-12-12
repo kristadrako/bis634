@@ -1,0 +1,16 @@
+{
+  "name": "Flight Delay Dashboard",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
+  "postCreateCommand": "cd final-project && python -m venv \"$HOME/.venvs/flight-dashboard\" && \"$HOME/.venvs/flight-dashboard/bin/python\" -m pip install -r requirements.txt 'gunicorn>=23,<27'",
+  "waitFor": "postCreateCommand",
+  "postStartCommand": "cd final-project && \"$HOME/.venvs/flight-dashboard/bin/gunicorn\" --daemon --bind 127.0.0.1:8000 --timeout 120 --error-logfile /tmp/flight-dashboard.log app:app",
+  "forwardPorts": [
+    8000
+  ],
+  "portsAttributes": {
+    "8000": {
+      "label": "Flight Delay Dashboard",
+      "onAutoForward": "openBrowserOnce"
+    }
+  }
+}

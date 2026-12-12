@@ -1,43 +1,14 @@
 # Final Project – When should I fly to avoid delays?
 
+[Run the dashboard in GitHub Codespaces](https://codespaces.new/kristadrako/bis634?quickstart=1&devcontainer_path=.devcontainer%2Fflight-dashboard%2Fdevcontainer.json)
+
+Sign in to GitHub and create or resume the **Flight Delay Dashboard** codespace. The dashboard starts automatically with the domestic flight data included in the repository. If the page does not open, select **Ports** and open **Flight Delay Dashboard** on port **8000**.
+
 I started with a choice I might actually face when booking a flight. If I’m flying United from San Francisco to Chicago on a Monday, is it worth getting up early for a morning flight? From June through August 2025, **9 of 37 morning flights** arrived at least 15 minutes late, compared with **7 of 50 evening flights**. The evening flights had the lower delay rate that summer, but the sample leaves room for either time to be more reliable.
 
 I built a dashboard so someone can ask the same question about their own route, airline, and days of travel. The [analysis notebook](flight_analysis.ipynb) walks through SFO to Chicago O’Hare. The dashboard extends that analysis to 82 directional routes between 11 U.S. airports.
 
-## Running the dashboard
-
-### Run online with GitHub Codespaces
-
-The cleaned domestic flight data is included in the repository. You can run the dashboard entirely in your browser with a GitHub account that has access to this repository and Codespaces.
-
-1. [Open this project in GitHub Codespaces](https://codespaces.new/kristadrako/bis634/tree/main). Sign in if prompted, then click **Create codespace**.
-2. The repository also starts the Exercise 9 dashboard on port 8000. To launch the flight dashboard on port **8001**, return to the Codespaces editor and choose **Terminal → New Terminal**. Paste this block into the terminal and press Enter.
-
-   ```sh
-   cd final-project
-   python3 -m venv .venv
-   .venv/bin/python -m pip install -r requirements.txt
-   .venv/bin/python -m flask --app app run --host=0.0.0.0 --port=8001
-   ```
-
-3. When Flask starts, click **Open in Browser** in the port notification. If you miss it, open the **Ports** tab next to **Terminal** and click the globe beside **8001**. If port 8001 is missing, choose **Forward a Port** and enter `8001`. [GitHub’s port-forwarding guide](https://docs.github.com/en/codespaces/developing-in-a-codespace/forwarding-ports-in-your-codespace)
-4. Keep the terminal running while you explore. When you finish, open [Your codespaces](https://github.com/codespaces), find this project, and choose **… → Stop codespace**.
-
-### Run on your computer
-
-From the root of the BIS 634 repository, run the following commands.
-
-```sh
-cd final-project
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m flask --app app run --port 8000
-```
-
-Open [the dashboard on your computer](http://127.0.0.1:8000/).
-
-### Try a comparison
+## Try a comparison
 
 Start with **Compare departures** and pick two cells in the heatmap. **Departure reliability** checks whether your choice holds up under different definitions of a delay. **Prediction check** asks whether knowing the time of day helped on a later month of flights. Open **How the data got here** to see the source, cleaning counts, and individual flights behind a domestic selection.
 
@@ -103,7 +74,7 @@ I chose a heatmap because a traveler can scan one weekday across four windows or
 
 ## Querying the API
 
-All six data endpoints below accept `GET`. The base path is `/api/v1/`. Every successful response has a string `dataset_version` and a `result` object. Rate fields are fractions from 0 to 1. Differences ending in `_pp` are percentage points. A missing estimate is JSON `null`. To try the default comparison, leave Flask running and run this command in a second terminal. In Codespaces, open the second terminal in the same codespace and use port `8001` in the example below.
+All six data endpoints below accept `GET`. The base path is `/api/v1/`. Every successful response has a string `dataset_version` and a `result` object. Rate fields are fractions from 0 to 1. Differences ending in `_pp` are percentage points. A missing estimate is JSON `null`. To try the default comparison, open a terminal in the running flight dashboard codespace and enter the command below.
 
 ```sh
 curl 'http://127.0.0.1:8000/api/v1/analysis/compare?route=SFO-ORD&carrier=UA&a_day=Mon&a_window=06-12&b_day=Mon&b_window=18-24&threshold=15&outcome=delay'
