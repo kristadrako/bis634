@@ -62,7 +62,7 @@ def plot(times):
              title="Merge sort on an 8-core Apple M3")
     axis.grid(which="major", alpha=0.25)
     axis.legend()
-    fig.savefig(HERE / "merge_sort_scaling.png", dpi=160)
+    fig.savefig(HERE / "serial_vs_parallel_merge_sort.png", dpi=160)
     plt.close(fig)
 
 

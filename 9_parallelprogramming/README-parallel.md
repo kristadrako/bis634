@@ -27,7 +27,7 @@ I started `perf_counter()` after generating the list and stopped it before check
 | 1,048,576 | 1.1262 | 0.4382 | 0.4037 | 2.79× |
 | 4,194,304 | 4.9420 | 1.7915 | 1.5833 | 3.12× |
 
-<img src="merge_sort_scaling.png" alt="Log-log plot of median sorting times for serial merge sort and pools of four and eight workers" width="800">
+<img src="serial_vs_parallel_merge_sort.png" alt="Log-log plot of median sorting times for serial merge sort and pools of four and eight workers" width="800">
 
 *Deep sky blue circles show the serial sort, hot pink squares show four workers, and navy blue triangles show eight workers.*
 
