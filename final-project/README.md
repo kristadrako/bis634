@@ -6,7 +6,7 @@ In your codespace, open the **Ports** tab and select the globe icon beside **Fli
 
 I wanted to know whether getting up for an early flight was worth it. I started with United flights from San Francisco to Chicago O’Hare, then expanded the dashboard to 82 routes between 11 U.S. airports. The notebook follows the original SFO to ORD example all the way from the monthly files to the comparison you see on the screen. [Analysis notebook](flight_analysis.ipynb)
 
-To try it, choose two airports and an airline, then pick two cells under Compare departures. You can change the day, the time of day, or both. Departure reliability lets you see whether you’d still pick the same flight if you cared about an hour-long delay. Prediction check shows how well the June and July flights predicted what happened in August.
+To try it, choose two airports, then pick one airline or All airlines. Under Compare departures, select two cells to compare days, times, or both. With All airlines selected, each eligible flight on the route counts once, so an airline with more flights in a time slot contributes more to its rate. Departure reliability lets you see whether you’d still pick the same flight if you cared about an hour-long delay. Prediction check shows how well the June and July flights predicted what happened in August.
 
 ## Design document
 
@@ -123,7 +123,7 @@ All six endpoints use `GET` under `/api/v1/` and return JSON. The `dataset_versi
 | `analysis/sensitivity` | `route`, `carrier`, A/B slots | Departure reliability plots six `scenarios` with counts, differences, intervals, and the lower-rate departure. `sign_reversal` records whether the ordering switches, or `null` with fewer than two usable differences. |
 | `analysis/prediction` | `route`, `carrier` for test flights | Prediction check uses August counts and estimates in `by_window`, `test_n`, both Brier scores (`baseline_brier`, `expanded_brier`), their difference (`brier_delta`), and `fallback_counts`. The cutoff is fixed at 15 minutes. |
 
-The default route is `SFO-ORD`. The heatmap, comparison, and sensitivity endpoints default to the route’s most frequent reporting airline. Data and prediction include all airlines unless you specify one. Omitting weekday or window on `data` includes every matching flight.
+The default route is `SFO-ORD`. The heatmap, comparison, and sensitivity endpoints default to the route’s most frequent reporting airline. Use `carrier=all` to combine all reporting airlines on that route. Data and prediction include all airlines unless you specify an individual carrier. Omitting weekday or window on `data` includes every matching flight.
 
 A defaults to Monday `06-12` and B to Monday `18-24`. Use `day=Tue` to change both weekdays, or set `a_day`, `a_window`, `b_day`, and `b_window` separately. Choose two distinct slots from `Mon` through `Sun` and `00-06`, `06-12`, `12-18`, or `18-24` in local departure time. The default is `threshold=15&outcome=delay`. The 15-, 30-, and 60-minute cutoffs are inclusive. `all` counts any positive delay, `under15` counts delays above zero and below 15 minutes, and `outcome=disruption` includes cancellations.
 

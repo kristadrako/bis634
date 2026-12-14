@@ -4,6 +4,7 @@ const byId = id => document.getElementById(id);
 const origin = byId("origin");
 const destination = byId("destination");
 const carrier = byId("carrier");
+const predictionGroup = byId("prediction-group");
 const cutoff = byId("threshold");
 const outcome = byId("outcome");
 const message = byId("status");
@@ -193,8 +194,14 @@ function readCells() {
   };
 }
 
-function resetCells(cells) {
+function resetCells(cells, keepPair = false) {
   const available = cells.filter(cell => cell.available);
+  if (keepPair) {
+    const pair = readCells();
+    const selected = available.filter(cell => ["a", "b"].some(side =>
+      cell.weekday === pair[`${side}_day`] && cell.departure_window === pair[`${side}_window`]));
+    if (selected.length === 2) return;
+  }
   const defaults = cells.filter(cell => cell.weekday === "Mon" &&
     ["06-12", "18-24"].includes(cell.departure_window));
   const selected = defaults.length === 2 && defaults.every(cell => cell.available)
@@ -325,17 +332,16 @@ function showComparison(result) {
     card.querySelector(".scheduled").textContent =
       `${cell.scheduled_n} scheduled · ${cell.canceled_n} canceled · ${cell.diverted_n} diverted · ${cell.missing_delay_n} missing delay`;
   }
-  const difference = result.difference_pp;
-  byId("difference-title").textContent = "How did the two departures compare?";
-  byId("gap").textContent = difference === null ? "Too few flights to compare"
-    : difference === 0 ? `Both departures had the same ${rateLabel}.`
-    : `Departure ${difference < 0 ? "B" : "A"} had the lower ${rateLabel}.`;
-  const context = byId("comparison-context");
   const delta = result.difference_pp;
-  context.hidden = delta === null;
-  if (delta === 0) {
+  byId("gap").textContent = delta === null ? "Too few flights to compare"
+    : delta === 0 ? `Both departures had the same ${rateLabel}.`
+    : `Departure ${delta < 0 ? "B" : "A"} had the lower ${rateLabel}.`;
+  const context = byId("comparison-context");
+  if (delta === null) {
+    context.textContent = `Both windows need at least ${minimumFlights} eligible flights.`;
+  } else if (delta === 0) {
     context.textContent = `Both windows had a ${rateLabel} of ${formatRate(result.a.rate)} in this sample.`;
-  } else if (delta !== null) {
+  } else {
     const lower = delta < 0 ? result.b : result.a;
     const higher = delta < 0 ? result.a : result.b;
     const label = cell => `${cell.day_name} ${cell.window}`;
@@ -345,11 +351,9 @@ function showComparison(result) {
     context.textContent = `In this sample, ${label(lower)} had about ${gap} fewer ${events} per 100 eligible flights than ${label(higher)}.`
       + (uncertain ? " With this many flights, either departure could still be the more reliable choice." : "");
   }
-  byId("interval").textContent = result.ci95_pp
-    ? `B minus A was ${formatPoints(delta)} percentage points (approximate 95% interval, ${formatInterval(result.ci95_pp)}).`
-    : (result.difference_pp === null
-      ? "Both windows need at least 20 eligible flights."
-      : "There were too few eligible service dates or valid draws for an interval.");
+  if (delta !== null && !result.ci95_pp) {
+    context.textContent += " There were too few eligible service dates or valid draws for an interval.";
+  }
   resultLink.hidden = comparisonCards.hidden = differencePanel.hidden = false;
 }
 
@@ -427,12 +431,17 @@ function openComparison(event) {
 function showPrediction(result) {
   const target = byId("prediction-results");
   const score = value => value === null ? "Unavailable" : value.toFixed(5);
+  const route = `from ${origin.selectedOptions[0].text} to ${destination.selectedOptions[0].text}`;
+  const airlineScope = predictionGroup.value === "all"
+    ? "across all airlines" : `on ${carrier.selectedOptions[0].text}`;
+  const count = result.test_n.toLocaleString();
+  const sample = `We checked ${count} August ${result.test_n === 1 ? "flight" : "flights"} ${route} ${airlineScope}.`;
   const delta = result.brier_delta;
-  let takeaway = "We had too few August flights to tell whether departure time helps predict delays.";
+  let takeaway = "That’s too few flights to tell whether departure time helps predict delays.";
   if (delta !== null) {
     if (delta <= 0) {
       const resultText = delta === 0
-        ? "Knowing the departure time didn’t improve the August predictions."
+        ? "The predictions were just as accurate using the airline alone as they were using the airline and departure time."
         : Math.abs(delta) < .001
           ? "Knowing the departure time made the August predictions only slightly more accurate."
           : "Knowing the departure time helped predict August delays.";
@@ -440,10 +449,10 @@ function showPrediction(result) {
         ? " If both flights fit your plans, this gives you little reason to rearrange them around departure time alone."
         : "");
     } else {
-      takeaway = "Adding the departure time made the August predictions less accurate. For these flights, knowing the time didn’t help us predict a delay.";
+      takeaway = "Adding departure time made our predictions less accurate for arrival delays of 15 minutes or more.";
     }
   }
-  const summary = element("p", takeaway);
+  const summary = element("p", `${sample} ${takeaway}`);
   summary.className = "context";
   const details = element("details");
   details.append(
@@ -672,15 +681,19 @@ async function refresh() {
       const key = routeCode();
       const payload = await api("metadata", {}, signal);
       if (signal.aborted) return;
-      carrier.replaceChildren(...payload.result.carriers.map(item =>
+      const selectedCarrier = carrier.value === "all" ? "all" : payload.result.default_carrier;
+      carrier.replaceChildren(new Option("All airlines", "all"), ...payload.result.carriers.map(item =>
         new Option(`${item.name} (${item.carrier})`, item.carrier)));
-      carrier.value = payload.result.default_carrier;
+      carrier.value = selectedCarrier;
       minimumFlights = payload.result.minimum_flights;
       showProvenance(payload);
       metadataRoute = key;
       allDaysOnly = Boolean(payload.result.local_pilot);
       updateViews();
     }
+    const allAirlines = carrier.value === "all";
+    if (allAirlines) predictionGroup.value = "all";
+    predictionGroup.querySelector('option[value="selected"]').disabled = allAirlines;
     const base = { carrier: carrier.value, threshold: cutoff.value, outcome: outcome.value };
     if (allDaysOnly && view === "compare") {
       const { result } = await api("analysis/heatmap", base, signal);
@@ -696,7 +709,8 @@ async function refresh() {
       if (signal.aborted) return;
       heatmap = result.cells;
       if (selectedContext !== context) {
-        resetCells(heatmap);
+        const [previousRoute, previousCarrier] = (selectedContext ?? "").split("/");
+        resetCells(heatmap, previousRoute === routeCode() && (allAirlines || previousCarrier === "all"));
         selectedContext = context;
       }
     }
@@ -721,7 +735,7 @@ async function refresh() {
       if (signal.aborted) return;
       showComparison(result);
     } else if (view === "prediction") {
-      const params = byId("prediction-group").value === "all" ? {} : { carrier: carrier.value };
+      const params = predictionGroup.value === "all" ? {} : { carrier: carrier.value };
       const { result } = await api("analysis/prediction", params, signal);
       if (signal.aborted) return;
       showPrediction(result);

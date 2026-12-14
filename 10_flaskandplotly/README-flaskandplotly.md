@@ -1,4 +1,4 @@
-# Studio Exercise 9 – Flask and Plotly
+# Studio Exercise 10 – Flask and Plotly
 
 ## COVID-19 Dashboard
 

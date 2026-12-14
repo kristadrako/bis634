@@ -105,6 +105,8 @@ def default_carrier(route):
 
 def get_carrier(route, default=None):
     carrier = request.args.get("carrier", default)
+    if carrier == "all":
+        return None
     if carrier is not None and carrier not in carriers[route]:
         raise APIError("Choose a reporting airline available on this route.", 404, "unknown_carrier")
     return carrier
@@ -146,12 +148,19 @@ def annotate_cell(summary, day, window):
                 available=summary["rate"] is not None)
 
 
+def flights_in_cell(route, carrier, day, window):
+    if carrier is not None:
+        return cells.get((route, carrier, day, window), [])
+    return [row for code in carriers[route]
+            for row in cells.get((route, code, day, window), [])]
+
+
 def get_comparison(route, carrier, a, b, threshold, outcome):
-    result = compare(cells.get((route, carrier, *a), []),
-                     cells.get((route, carrier, *b), []),
+    result = compare(flights_in_cell(route, carrier, *a),
+                     flights_in_cell(route, carrier, *b),
                      a[0], b[0], threshold, outcome == "disruption")
     result.update(a=annotate_cell(result["a"], *a), b=annotate_cell(result["b"], *b),
-                  outcome=outcome, route=route, carrier=carrier, route_label=route_labels[route],
+                  outcome=outcome, route=route, carrier=carrier or "all", route_label=route_labels[route],
                   status="ok" if result["difference_pp"] is not None else "insufficient_data")
     return result
 
@@ -224,7 +233,7 @@ def heatmap():
     threshold, outcome = get_outcome()
     include_cancellations = outcome == "disruption"
     result = {"cells": [
-        annotate_cell(cell_summary(cells.get((route, carrier, day, window), []),
+        annotate_cell(cell_summary(flights_in_cell(route, carrier, day, window),
                                    threshold, include_cancellations), day, window)
         for day in DAYS for window in WINDOWS
     ]}
