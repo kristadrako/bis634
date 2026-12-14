@@ -29,8 +29,6 @@ I started `perf_counter()` after generating the list and stopped it before check
 
 <img src="serial_vs_parallel_merge_sort.png" alt="Log-log plot of median sorting times for serial merge sort and pools of four and eight workers" width="800">
 
-*Deep sky blue circles show the serial sort, hot pink squares show four workers, and navy blue triangles show eight workers.*
-
 ### When did the extra workers start to help?
 
 At 65,536 integers, serial was still the fastest. By 262,144, both pools were faster, so the crossover was somewhere between those two sizes. Starting workers and moving data around takes time on every run. With a short list, there just isn’t enough sorting to make up for it.
