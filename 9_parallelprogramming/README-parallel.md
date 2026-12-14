@@ -1,20 +1,22 @@
 # Studio Exercise 9 – Parallel Programming
 
-Used Python’s multiprocessing module to parallelize [Exercise 2’s merge sort](../2_datastructures/exercise2_alganalysis.ipynb). On 4,194,304 integers, eight workers finished in **1.583 seconds** versus **4.942 seconds** for serial `alg2`, a **3.12× speedup**.
+I went back to my merge sort from Exercise 2 to see how big a list had to get before it was worth splitting the work across processes. I used the same `alg2` for the serial version and for sorting each worker’s chunk. [Original merge sort](../2_datastructures/exercise2_alganalysis.ipynb)
 
-## How was the work divided?
+## How did I split up the list?
 
-Split the list into one contiguous chunk per worker, with chunk lengths differing by at most one. Each worker ran the original `alg2` on its chunk. The parent process merged adjacent sorted runs in pairs until one remained. The merge helper uses the same comparison and tie rule as `alg2`.
+I gave each worker one chunk. If the list didn’t divide evenly, some workers got one extra item. Once the workers finished sorting, the parent process merged neighboring chunks two at a time until I had one sorted list. I used the same merge logic as `alg2`, including taking the item on the right when two values tie.
 
-Spawning two processes at every split would create about two million process launches for a million elements. A fixed pool limits startup, context switching, and data transfers. Each worker receives one chunk and sends back one sorted run.
+If I started two new processes every time `alg2` split a list, sorting a million items would take about two million process launches. By the last split, I’d be starting a process just to handle one item. With a fixed pool, each worker gets its chunk once and sends back one sorted list.
 
-## Correctness checks
+## How did I check the sort?
 
-Compared the parallel result with both serial `alg2` and Python’s `sorted()` on empty, single-element, duplicate, odd-length, sorted, reverse-sorted, and randomized lists. The largest test used 100,001 integers, including negative values, split among three workers to check uneven chunks. All checks passed.
+I compared the output with both `alg2` and Python’s `sorted()`. I tried an empty list, one item, duplicates, an odd number of items, and lists in forward and reverse order. I also split 100,001 random integers, including negative values, across three workers to check that the uneven split didn’t drop anything. All the tests passed.
 
-## Benchmark results
+## How fast was it?
 
-Tested four and eight workers on an 8-core Apple M3 with 16 GiB of memory and Python 3.13.5. Each entry is the median of three wall-clock measurements using `perf_counter()`. All methods sorted the same seeded input in each trial, with the run order rotated. Parallel times include splitting, pool startup and shutdown, transfers, and merging. Input generation and correctness checks happened outside the timer. [Individual timings](timings.csv)
+I tested four and eight workers on an 8-core Apple M3 with 16 GiB of memory and Python 3.13.5. For each size, I ran three trials and took the median. Within each trial, all three versions got the same seeded random list, and I rotated which one went first.
+
+I started `perf_counter()` after generating the list and stopped it before checking the answer. That way the parallel time includes everything it takes to get a sorted list back, from starting the pool and sending out chunks to closing the pool and merging the results. [Individual timings](timings.csv)
 
 | Integers | Serial (s) | 4 workers (s) | 8 workers (s) | 8-worker speedup |
 | ---: | ---: | ---: | ---: | ---: |
@@ -27,21 +29,25 @@ Tested four and eight workers on an 8-core Apple M3 with 16 GiB of memory and Py
 
 <img src="merge_sort_scaling.png" alt="Log-log plot of median sorting times for serial merge sort and pools of four and eight workers" width="800">
 
-### When did parallel sorting become faster?
+### When did the extra workers start to help?
 
-Both pools were slower than serial at 65,536 integers and faster at 262,144, placing the observed crossover between those sizes. For small inputs, it took longer to start the workers and transfer the lists than to sort the data directly. At the largest size, eight workers used **32.0% of serial time**, meeting both the 70% full-credit and below-50% extra-credit thresholds on this machine.
+At 65,536 integers, serial was still the fastest. By 262,144, both pools were faster, so the crossover was somewhere between those two sizes. Starting workers and moving data around takes time on every run. With a short list, there just isn’t enough sorting to make up for it.
 
-### What limited the speedup?
+The biggest difference was at 4,194,304 integers. Serial took **4.942 seconds** and eight workers took **1.583 seconds**. That’s a **3.12× speedup**, or **32% of the serial time**, which clears both the 70% target and the below-50% extra credit target on this machine.
 
-Using Amdahl’s law with eight workers and the best observed speedup, the effective parallel fraction was `(1 − 1/3.12) / (1 − 1/8) ≈ 0.777`. The remaining **22.3%** includes overhead. The parent slices the list, sends and receives pickled chunks, and performs every merge after the workers finish. The last merge alone processes all elements on one core. The timing estimates the combined effect of these costs.
+### Why didn’t eight workers give me an 8× speedup?
 
-### How would this change on a 100-node cluster?
+The workers can sort their chunks at the same time, but the parent still has to split the input, send the chunks back and forth using pickle, and merge the results. Even the very last merge goes through all four million items on one core.
 
-I would use MPI to distribute the records across nodes. Each rank could sort batches that fit in local memory, write sorted runs to disk, and exchange key ranges so ranks could merge and write separate output partitions. Gathering every sorted chunk on one coordinator would recreate the memory and network bottleneck.
+Using my best speedup in Amdahl’s law gives `(1 − 1/3.12) / (1 − 1/8) ≈ 0.777`. That puts the effective parallel share at about **78%**. The remaining **22%** accounts for serial work and overhead together. I timed the whole sort, so I can’t tell exactly how much of that time went to pickling versus merging.
+
+### What would I do on a 100-node cluster?
+
+With terabytes of records, I’d use MPI so different machines could share the work. Each node could sort batches small enough to fit in memory and save them to disk. Then the nodes could exchange records by key range, so each node merges and writes its own part of the sorted output. Sending everything back to one parent, like I did here, would run into the same memory limit again.
 
 ## Run locally
 
-From this folder, run the tests and benchmark. The benchmark uses Matplotlib for the figure and writes the individual timings to CSV.
+From this folder, run the tests and benchmark. Matplotlib is only needed for the plot.
 
 ```sh
 python3 -m unittest -v
