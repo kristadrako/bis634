@@ -54,8 +54,10 @@ def plot(times):
     import matplotlib.pyplot as plt
 
     fig, axis = plt.subplots(figsize=(7.5, 4.6), layout="constrained")
-    for (name, values), marker in zip(times.items(), ["o", "s", "^"]):
-        axis.loglog(SIZES, values, marker=marker, linewidth=2, label=name)
+    styles = {"Serial": ("o", "deepskyblue"), "4 workers": ("s", "hotpink"), "8 workers": ("^", "navy")}
+    for name, values in times.items():
+        marker, color = styles[name]
+        axis.loglog(SIZES, values, marker=marker, color=color, linewidth=2, label=name)
     axis.set(xlabel="Input size (integers)", ylabel="Median wall-clock time (seconds)",
              title="Merge sort on an 8-core Apple M3")
     axis.grid(which="major", alpha=0.25)
