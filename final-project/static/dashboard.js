@@ -428,13 +428,8 @@ function openComparison(event) {
 function showPrediction(result) {
   const target = byId("prediction-results");
   const score = value => value === null ? "Unavailable" : value.toFixed(5);
-  const route = `from ${origin.selectedOptions[0].text} to ${destination.selectedOptions[0].text}`;
-  const airlineScope = predictionGroup.value === "all"
-    ? "across all airlines" : `on ${carrier.selectedOptions[0].text}`;
-  const count = result.test_n.toLocaleString();
-  const sample = `We checked ${count} August ${result.test_n === 1 ? "flight" : "flights"} ${route} ${airlineScope}.`;
   const delta = result.brier_delta;
-  let takeaway = "That’s too few flights to tell whether departure time helps predict delays.";
+  let takeaway = "There were too few flights to tell whether departure time helps predict delays.";
   if (delta !== null) {
     if (delta <= 0) {
       const resultText = delta === 0
@@ -449,7 +444,7 @@ function showPrediction(result) {
       takeaway = "Adding departure time made our predictions less accurate for arrival delays of 15 minutes or more.";
     }
   }
-  const summary = element("p", `${sample} ${takeaway}`);
+  const summary = element("p", takeaway);
   summary.className = "context";
   const details = element("details");
   details.append(
