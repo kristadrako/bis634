@@ -9,8 +9,8 @@ from flask import Flask, jsonify, render_template, request
 
 from flight_analysis import (
     AIRPORTS as DOMESTIC_AIRPORTS,
-    DAYS, DEFAULT_ROUTE, MIN_FLIGHTS, ROUTE_SNAPSHOTS, WINDOWS,
-    cell_summary, compare, prediction,
+    DAYS, DEFAULT_ROUTE, MIN_FLIGHTS, ROOT, ROUTE_SNAPSHOTS, WINDOWS,
+    cell_summary, compare, prediction, sha256_file,
 )
 
 from prepare_cirium import ROUTE as HANEDA_ROUTE, SNAPSHOT as HANEDA_SNAPSHOT
@@ -173,7 +173,9 @@ def response(route, result):
 def index():
     origin, destination = DEFAULT_ROUTE.split("-")
     airports = dict(sorted(AIRPORTS.items(), key=lambda item: item[1].casefold()))
+    script_version = sha256_file(ROOT / "static" / "dashboard.js")[:12]
     return render_template("index.html", day_names=day_names, window_labels=window_labels,
+                           script_version=script_version,
                            airports=airports, destinations_by_origin=destinations_by_origin,
                            default_origin=origin, default_destination=destination)
 

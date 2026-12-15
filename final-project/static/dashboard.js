@@ -347,12 +347,9 @@ function showComparison(result) {
     const label = cell => `${cell.day_name} ${cell.window}`;
     const gap = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 2 }).format(Math.abs(delta));
     const events = result.outcome === "disruption" ? "delays or cancellations" : "delays";
-    const uncertain = result.ci95_pp && result.ci95_pp[0] <= 0 && result.ci95_pp[1] >= 0;
+    const uncertain = !result.ci95_pp || (result.ci95_pp[0] <= 0 && result.ci95_pp[1] >= 0);
     context.textContent = `In this sample, ${label(lower)} had about ${gap} fewer ${events} per 100 eligible flights than ${label(higher)}.`
       + (uncertain ? " With this many flights, either departure could still be the more reliable choice." : "");
-  }
-  if (delta !== null && !result.ci95_pp) {
-    context.textContent += " There were too few eligible service dates or valid draws for an interval.";
   }
   resultLink.hidden = comparisonCards.hidden = differencePanel.hidden = false;
 }
